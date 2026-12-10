@@ -12,6 +12,8 @@ from typing import Annotated
 
 from pydantic import Field
 
+from freecad_mcp.utils.freecad_compat import FEM_CREATE_SOLVER_BODY, FEM_RUN_SOLVER_BODY
+
 logger = logging.getLogger("freecad-mcp.fem")
 
 _READ_ONLY = {"readonly": True}
@@ -117,16 +119,14 @@ def register_fem_tools(
             if resp.get("success"):
                 return {"success": True, "output": out_name, "data": resp.get("data", {})}
 
+        solver_block = FEM_CREATE_SOLVER_BODY.format(working_dir=FEM_OUTPUT_DIR)
         script = f"""import FreeCAD, Fem, json
 doc = FreeCAD.openDocument(r"{input_path}")
 
 analysis = Fem.FemAnalysis()
 doc.addObject(analysis, "{analysis_name}")
 
-solver = Fem.FemSolverCalculixCxxtools()
-doc.addObject(solver)
-solver.WorkingDir = r"{FEM_OUTPUT_DIR}"
-analysis.addObject(solver)
+{solver_block}
 
 doc.recompute()
 doc.saveAs(r"{output_path}")
@@ -452,6 +452,7 @@ FreeCAD.closeDocument(doc.Name)
         if file_name and not input_path:
             return {"success": False, "error": f"File not found: {file_name}"}
 
+        run_block = FEM_RUN_SOLVER_BODY.format(working_dir=FEM_OUTPUT_DIR)
         script = f"""import FreeCAD, Fem, json, os
 path = r"{input_path}" if "{input_path}" and os.path.isfile(r"{input_path}") else None
 if path:
@@ -460,19 +461,7 @@ else:
     doc = FreeCAD.ActiveDocument
     if not doc: raise RuntimeError("No document")
 
-from femtools import ccxtools
-fea = ccxtools.FemToolsCcx()
-fea.setup_working_dir(r"{FEM_OUTPUT_DIR}")
-fea.update_objects()
-
-try:
-    fea.write_inp_file()
-    fea.ccx_run()
-    exit_code = 0
-    error_msg = ""
-except Exception as e:
-    exit_code = 1
-    error_msg = str(e)
+{run_block}
 
 # Collect results
 results = []
