@@ -44,6 +44,12 @@ from freecad_mcp.tools import (
     register_fluidx3d_tools,
     register_model_tools,
 )
+from freecad_mcp.utils.freecad_compat import (
+    discover_freecad_exe,
+    freecadcmd_for_gui_exe,
+    probe_freecadcmd_version,
+    supports_calendar_version,
+)
 
 logger = logging.getLogger("freecad-mcp")
 
@@ -51,24 +57,8 @@ _START_TIME = time.time()
 
 # ── Config ───────────────────────────────────────────────────────────────────
 
-FREECAD_PATH = os.environ.get("FREECAD_PATH") or next(
-    (
-        p
-        for p in [
-            r"D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe",
-            r"D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\FreeCAD.exe",
-            os.path.join(
-                os.environ.get("TEMP", ""),
-                "freecad_extracted",
-                "FreeCAD_1.1.1-Windows-x86_64-py311",
-                "bin",
-                "FreeCAD.exe",
-            ),
-        ]
-        if os.path.isfile(p)
-    ),
-    r"D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe",
-)
+_FALLBACK_FREECAD = r"D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe"
+FREECAD_PATH = os.environ.get("FREECAD_PATH") or discover_freecad_exe() or _FALLBACK_FREECAD
 BRIDGE_PORT = int(os.environ.get("FC_BRIDGE_PORT", "11968"))  # 10946 belongs to aiwatcher-mcp, see WEBAPP_PORTS.md
 BRIDGE_SCRIPT = Path(__file__).parent / "fc_bridge.py"
 WORK_DIR = os.environ.get("FREECAD_MCP_WORK_DIR", os.path.join(os.environ.get("TEMP", ""), "freecad_mcp_work"))
@@ -260,18 +250,16 @@ def _init_freecad():
 
     # Probe FreeCADCmd, never the GUI exe: `FreeCAD.exe --version` opens a GUI
     # window and hangs, which is how repeated probes stacked up FreeCAD instances.
-    cmd_path = FREECAD_PATH.replace("FreeCAD.exe", "FreeCADCmd.exe")
-    if cmd_path != FREECAD_PATH and os.path.isfile(cmd_path):
-        try:
-            r = subprocess.run([cmd_path, "--version"], capture_output=True, text=True, timeout=10, check=False)
-            ver = r.stdout.strip() or r.stderr.strip()
-            if ver:
-                _state["freecad_version"] = ver
-                _state["freecad_ok"] = True
-                _state["bridge_mode"] = "subprocess"
-                logger.info("FreeCADCmd detected: %s (subprocess mode)", ver)
-        except Exception:
-            logger.debug("FreeCADCmd version check failed", exc_info=True)
+    cmd_path = freecadcmd_for_gui_exe(FREECAD_PATH)
+    ver_line = probe_freecadcmd_version(cmd_path)
+    if ver_line:
+        _state["freecad_version"] = ver_line
+        _state["freecad_calendar_release"] = supports_calendar_version(ver_line)
+        _state["freecad_ok"] = True
+        _state["bridge_mode"] = "subprocess"
+        logger.info("FreeCADCmd detected: %s (subprocess mode)", ver_line)
+    elif cmd_path != FREECAD_PATH and not os.path.isfile(cmd_path):
+        logger.debug("FreeCADCmd not found at %s", cmd_path)
     else:
         logger.info("FreeCADCmd not found next to %s; skipping version probe (GUI exe has no --version)", FREECAD_PATH)
 
@@ -408,7 +396,7 @@ async def _run_freecad(script: str, timeout: int = 120) -> tuple[str, str, int]:
         with os.fdopen(fd, "w") as f:
             f.write(script)
         proc = await asyncio.create_subprocess_exec(
-            FREECAD_PATH.replace("FreeCAD.exe", "FreeCADCmd.exe"),
+            freecadcmd_for_gui_exe(FREECAD_PATH),
             sp,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -592,6 +580,8 @@ async def freecad_status() -> dict:
         "success": _state.get("freecad_ok", False),
         "freecad_ok": _state.get("freecad_ok", False),
         "version": _state.get("freecad_version"),
+        "calendar_release": _state.get("freecad_calendar_release", False),
+        "freecad_path": FREECAD_PATH,
         "gui_running": _state.get("gui_running", False),
         "bridge_loaded": _state.get("bridge_mode") == "tcp",
         "work_dir": WORK_DIR,
