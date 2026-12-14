@@ -1216,7 +1216,7 @@ boundaryField
         model: Annotated[
             str,
             Field(
-                description="LLM model name. For Ollama: gemma3:1b, llama3. For OpenAI-compatible: gpt-4o, deepseek-chat, etc."
+                description="LLM model name. For Ollama: gemma3:1b, llama3. For OpenAI-compatible: gpt-4o, deepseek-flash, etc."
             ),
         ] = "gemma3:1b",
         api_url: Annotated[
