@@ -6,18 +6,20 @@ full API (including Import/Part/Mesh), and returns JSON responses.
 Started automatically by the freecad-mcp server via:
   FreeCAD.exe fc_bridge.py
 """
+# ruff: noqa: I001 - FreeCAD 26.3 requires FreeCAD imports before stdlib (#34841).
+
+# FreeCAD 26.3: import FreeCAD before stdlib or FreeCADInit cleanup may break this script (#34841).
+import FreeCAD
+import FreeCADGui
+import Import
+import Mesh
+import Part
 
 import base64
 import json
 import os
 import socketserver
 import tempfile
-
-import FreeCAD
-import FreeCADGui
-import Import
-import Mesh
-import Part
 
 # BIM module imports - available inside FreeCAD GUI
 try:
