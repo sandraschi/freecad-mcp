@@ -2,6 +2,20 @@
 
 All notable changes to the FreeCAD MCP server and webapp.
 
+## [0.6.3] - 2026-12-07
+
+### Added
+- **`freecad_compat` helpers** for install discovery (prefers newest tree, including
+  `FreeCAD_26.3-*`), calendar-release detection in `freecad_status`, and FEM snippets
+  for the refactored default CalculiX solver (`femsolver.calculix.solver` /
+  `femsolver.run`) with legacy `FemSolverCalculixCxxtools` fallback.
+
+### Fixed
+- **`fc_bridge.py` import order** for FreeCAD 26.3: `import FreeCAD` must precede
+  stdlib imports or `FreeCADInit` cleanup can strip modules ([#34841](https://github.com/FreeCAD/FreeCAD/issues/34841)).
+- **Hard-coded 1.1.1-only `FREECAD_PATH`**: server now auto-discovers installs under
+  `FREECAD_PATH`, fleet `D:\Dev\repos\FreeCAD`, and common Windows program dirs.
+
 ## [0.6.2] - 2026-10-22
 
 ### Fixed
