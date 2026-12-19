@@ -2,6 +2,30 @@
 
 All notable changes to the FreeCAD MCP server and webapp.
 
+## [0.6.3] - 2026-12-19
+
+### Added
+- **`freecad_compat` helpers** for install discovery (prefers newest tree, including
+  `FreeCAD_26.3-*` and installer folders like `FreeCAD 26.3`), calendar-release
+  detection in `freecad_status`, and FEM snippets for the default CalculiX solver
+  (`ObjectsFem.makeSolverCalculiX` / `femsolver.run.run_fem_solver`) with the legacy
+  CcxTools solver as fallback.
+
+### Fixed
+- **`fc_bridge.py` import order** for FreeCAD 26.3: `import FreeCAD` must precede
+  stdlib imports or `FreeCADInit` cleanup can strip modules ([#34841](https://github.com/FreeCAD/FreeCAD/issues/34841)).
+- **Hard-coded 1.1.1-only `FREECAD_PATH`**: server now auto-discovers installs under
+  `FREECAD_PATH`, the fleet tools dir `D:\Dev\tools\FreeCAD` (old location
+  `D:\Dev\repos\FreeCAD` still searched), `%ProgramFiles%` and `%LOCALAPPDATA%\Programs`.
+  Bounded globs only (the first draft walked all of Program Files at import).
+- **FEM solver creation** called `Fem.FemSolverCalculixCxxtools()`, which does not exist
+  (checked in FreeCAD 1.1.1), so `fem_create_analysis` could not add a solver.
+- **FEM run** now matches the solver proxy type case-insensitively (FreeCAD reports
+  `Fem::SolverCalculix`) and calls `run_fem_solver(..., blocking=True)`; the default
+  `blocking=False` returned before CalculiX wrote results.
+- **FreeCADCmd lookup** is case-insensitive (1.1.1 portable ships `bin\freecad.exe`) and
+  the version probe refuses to run the GUI exe, which hangs on `--version`.
+
 ## [0.6.2] - 2026-10-22
 
 ### Fixed

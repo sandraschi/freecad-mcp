@@ -72,7 +72,7 @@ FreeCAD is a free professional CAD modeler (like SolidWorks but open-source). Th
 | | |
 |--:|--|
 | **Example use cases** | "What's inside this STEP file?" — "Convert this assembly to 3D-printable STL" — "Design a room with two windows and a door" — "Simulate water flow through this pipe at 2 m/s" — "Find me a gear on Printables and slice it for my MK4" — "Train a neural network to predict airflow instead of running the full simulation every time" — "Browse my persistent CAD depot, create a test bracket, rename and tag it" |
-| **What it connects to** | FreeCAD 1.1.1+ (the CAD engine), OpenFOAM 10 via Docker (fluid simulation), FluidX3D via OpenCL (GPU-accelerated simulation), PrusaSlicer 2.8+ (3D printing), Ollama (local LLM), Printables / Thingiverse / GrabCAD (model search). **ParaView** (optional, for professional CFD viz): `winget install Kitware.ParaView` |
+| **What it connects to** | FreeCAD **26.3** (calendar releases; still supports **1.1.x**), OpenFOAM 10 via Docker (fluid simulation), FluidX3D via OpenCL (GPU-accelerated simulation), PrusaSlicer 2.8+ (3D printing), Ollama (local LLM), Printables / Thingiverse / GrabCAD (model search). **ParaView** (optional, for professional CFD viz): `winget install Kitware.ParaView` |
 | **Ports** | **10944** = MCP server (AI agents), **10945** = web dashboard (humans), **11968** = FreeCAD bridge (internal), **11249** = installed app's own backend (side-by-side with dev) |
 | **Start** | `just bootstrap` then `start.ps1` |
 
