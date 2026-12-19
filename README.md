@@ -76,6 +76,14 @@ FreeCAD is a free professional CAD modeler (like SolidWorks but open-source). Th
 | **Ports** | **10944** = MCP server (AI agents), **10945** = web dashboard (humans), **11968** = FreeCAD bridge (internal), **11249** = installed app's own backend (side-by-side with dev) |
 | **Start** | `just bootstrap` then `start.ps1` |
 
+## Showcase
+
+[Planetary gearbox](examples/planetary_gearbox/README.md): a 5:1 herringbone involute
+gearbox built entirely from Python, checked for interference, exported as STEP and
+printable STL, and rendered by FreeCAD.
+
+![Planetary gearbox](examples/planetary_gearbox/images/gears.jpg)
+
 ## Documentation Index
 
 | Guide | Content |
