@@ -1,6 +1,9 @@
 """Unit tests for parametric gear, fastener, inspect, and clash check script generators."""
 
+import pytest
+
 from freecad_mcp.model_ops import (
+    GEOMETRY_DIR,
     script_clash_check,
     script_create_fastener,
     script_create_gear,
@@ -17,11 +20,33 @@ def test_script_create_gear():
         bore_diameter_mm=6.0,
         export_stl="test_gear.stl",
     )
-    assert "num_teeth = 18" in script
-    assert "m = 2.5" in script
-    assert "pitch_r = (num_teeth * m) / 2.0" in script
+    assert "involute.GearSpec(18, 2.5, 20.0, backlash=0.0)" in script
+    assert "fc_gear.gear_solid(spec, 12.0, 0.0, herringbone=False)" in script
+    assert str(GEOMETRY_DIR).replace("\\", "\\\\") in script
+    assert (GEOMETRY_DIR / "involute.py").is_file()
+    assert (GEOMETRY_DIR / "fc_gear.py").is_file()
     assert "test_gear.stl" in script
-    assert "Part.makeCylinder" in script
+    compile(script, "gear_script", "exec")
+
+
+def test_script_create_herringbone_gear():
+    script = script_create_gear(gear_type="herringbone", num_teeth=24, module=1.5, helix_angle_deg=30, backlash_mm=0.08)
+    assert "fc_gear.gear_solid(spec, 10.0, 30.0, herringbone=True)" in script
+    assert "backlash=0.08" in script
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"gear_type": "bevel"}, "gear_type"),
+        ({"num_teeth": 5}, "at least 6"),
+        ({"num_teeth": 12, "module": 2.0, "bore_diameter_mm": 16.0}, "bore"),  # r 8 > root 9.5 - m
+        ({"gear_type": "helical", "helix_angle_deg": 60}, "helix_angle_deg"),
+    ],
+)
+def test_script_create_gear_rejects_bad_gears(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        script_create_gear(**kwargs)
 
 
 def test_script_create_fastener_bolt():

@@ -2,6 +2,25 @@
 
 All notable changes to the FreeCAD MCP server and webapp.
 
+## [Unreleased]
+
+### Added
+- **Planetary gearbox showcase** (`examples/planetary_gearbox/`): 5:1 herringbone involute
+  set (18/27/72, module 1.5, 3 planets), housing, base and carrier, built by FreeCADCmd with
+  an interference check (0.0 mm3 overlap at three carrier positions, 0.066 mm flank gap),
+  STEP/STL/FCStd export, and FreeCAD-rendered images plus an animated GIF.
+- **`freecad_mcp.geometry`**: `involute.py` (pure-Python involute profiles, internal-gear
+  cutter, planetary layout and phasing, 14 tests) and `fc_gear.py` (FreeCAD solids: spur,
+  helical, herringbone, internal gears).
+- `freecad_model(operation="gear")`: `gear_type="herringbone"`, `helix_angle_deg`,
+  `backlash_mm`; returns base, tip and root diameters and `valid`.
+
+### Fixed
+- **`freecad_model(operation="gear")` made fake gears**: rectangular slots cut into a
+  cylinder, with the pressure angle ignored and no helix for `gear_type="helical"`. It now
+  builds true involute teeth and rejects impossible gears (fewer than 6 teeth, pointed
+  teeth, a bore that eats the root, helix outside 5-45 deg) with a clear error.
+
 ## [0.6.3] - 2026-12-19
 
 ### Added

@@ -108,12 +108,21 @@ def register_model_tools(
             Field(description="Marketplace search when car_source is auto or marketplace."),
         ] = "toy car sports car stl",
         car_style: Annotated[str, Field(description="Car style hint (sports).")] = "sports",
-        gear_type: Annotated[str, Field(description="Gear type: spur or helical.")] = "spur",
+        gear_type: Annotated[
+            str, Field(description="Involute gear type: spur, helical, or herringbone (double helical).")
+        ] = "spur",
         num_teeth: Annotated[int, Field(description="Gear tooth count.", ge=4)] = 20,
         module: Annotated[float, Field(description="Gear module mm.", ge=0.5)] = 2.0,
         pressure_angle_deg: Annotated[float, Field(description="Gear pressure angle deg.")] = 20.0,
         face_width_mm: Annotated[float, Field(description="Gear face width mm.", ge=1.0)] = 10.0,
         bore_diameter_mm: Annotated[float, Field(description="Gear center bore diameter mm.", ge=0.0)] = 8.0,
+        helix_angle_deg: Annotated[
+            float, Field(description="Helix angle for helical/herringbone gears, 5..45 deg; sign = hand.")
+        ] = 20.0,
+        backlash_mm: Annotated[
+            float,
+            Field(description="Tooth thinning on the pitch circle in mm (about 0.05-0.1 for FDM prints).", ge=0.0),
+        ] = 0.0,
         fastener_type: Annotated[str, Field(description="Fastener type: bolt, nut, washer.")] = "bolt",
         size: Annotated[str, Field(description="Fastener size: M3, M4, M5, M6, M8, M10, M12.")] = "M6",
         length_mm: Annotated[float, Field(description="Fastener length mm.", ge=1.0)] = 20.0,
@@ -155,7 +164,8 @@ def register_model_tools(
         ## Examples
         await freecad_model(operation="create_primitive", primitive_type="box",
                             params={"width": 20, "height": 20, "depth": 20}, output_name="cube.stl")
-        await freecad_model(operation="gear", gear_type="spur", num_teeth=24, module=1.5)
+        await freecad_model(operation="gear", gear_type="herringbone", num_teeth=24, module=1.5,
+                            helix_angle_deg=30, backlash_mm=0.08, output_name="gear24.stl")
         await freecad_model(operation="toy_car", output_name="toy_car.stl")
         await freecad_model(operation="inspect", document="MCP_Model")
         """
@@ -215,17 +225,22 @@ def register_model_tools(
             return result
 
         if op == "gear":
-            script = script_create_gear(
-                gear_type=gear_type,
-                num_teeth=num_teeth,
-                module=module,
-                pressure_angle_deg=pressure_angle_deg,
-                face_width_mm=face_width_mm,
-                bore_diameter_mm=bore_diameter_mm,
-                label=label or "Gear",
-                document_label=document_label or "GearDoc",
-                export_stl=export_path if output_name else None,
-            )
+            try:
+                script = script_create_gear(
+                    gear_type=gear_type.strip().lower(),
+                    num_teeth=num_teeth,
+                    module=module,
+                    pressure_angle_deg=pressure_angle_deg,
+                    face_width_mm=face_width_mm,
+                    bore_diameter_mm=bore_diameter_mm,
+                    helix_angle_deg=helix_angle_deg,
+                    backlash_mm=backlash_mm,
+                    label=label or "Gear",
+                    document_label=document_label or "GearDoc",
+                    export_stl=export_path if output_name else None,
+                )
+            except ValueError as exc:
+                return {"success": False, "error": str(exc), "operation": op, "effective_mode": mode}
             res = await _run_script(script)
             if res.get("success") and output_name:
                 res["output"] = stl_name

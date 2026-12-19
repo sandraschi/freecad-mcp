@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 _BLOCKED_SCRIPT_PATTERNS = (
@@ -211,6 +212,41 @@ FreeCAD.closeDocument(doc.Name)
 """
 
 
+GEOMETRY_DIR = Path(__file__).resolve().parent / "geometry"
+GEAR_TYPES = ("spur", "helical", "herringbone")
+
+
+def gear_problems(
+    *,
+    gear_type: str,
+    num_teeth: int,
+    module: float,
+    pressure_angle_deg: float,
+    face_width_mm: float,
+    bore_diameter_mm: float,
+    helix_angle_deg: float,
+    backlash_mm: float,
+) -> list[str]:
+    """Reasons the requested gear cannot be built (empty when it can)."""
+    from freecad_mcp.geometry.involute import GearSpec, validate
+
+    problems = []
+    if gear_type not in GEAR_TYPES:
+        problems.append(f"gear_type must be one of {', '.join(GEAR_TYPES)}")
+    spec = GearSpec(num_teeth, module, pressure_angle_deg, backlash=backlash_mm)
+    problems += validate(spec)
+    if not problems and bore_diameter_mm / 2.0 > spec.root_radius - module:
+        problems.append(
+            f"bore {bore_diameter_mm} mm leaves less than one module of material under the teeth "
+            f"(root diameter {2 * spec.root_radius:.2f} mm)"
+        )
+    if gear_type != "spur" and not 5.0 <= abs(helix_angle_deg) <= 45.0:
+        problems.append("helix_angle_deg must be between 5 and 45 for helical and herringbone gears")
+    if face_width_mm <= 0:
+        problems.append("face_width_mm must be positive")
+    return problems
+
+
 def script_create_gear(
     *,
     gear_type: str = "spur",
@@ -219,51 +255,55 @@ def script_create_gear(
     pressure_angle_deg: float = 20.0,
     face_width_mm: float = 10.0,
     bore_diameter_mm: float = 8.0,
+    helix_angle_deg: float = 20.0,
+    backlash_mm: float = 0.0,
     label: str = "Gear",
     document_label: str = "GearDoc",
     export_stl: str | None = None,
 ) -> str:
-    """Generate script for creating parametric gear geometry in FreeCAD."""
+    """Generate a FreeCAD script for a true involute gear: spur, helical or herringbone.
+
+    The profile comes from freecad_mcp/geometry/involute.py (exact involute flanks, tip and
+    root circles); the script imports it and fc_gear.py from GEOMETRY_DIR inside FreeCAD.
+    Raises ValueError when gear_problems() reports anything.
+    """
+    problems = gear_problems(
+        gear_type=gear_type,
+        num_teeth=num_teeth,
+        module=module,
+        pressure_angle_deg=pressure_angle_deg,
+        face_width_mm=face_width_mm,
+        bore_diameter_mm=bore_diameter_mm,
+        helix_angle_deg=helix_angle_deg,
+        backlash_mm=backlash_mm,
+    )
+    if problems:
+        raise ValueError("; ".join(problems))
+    helix = 0.0 if gear_type == "spur" else helix_angle_deg
     export_block = ""
     if export_stl:
         export_block = f"""
 import Mesh
-Mesh.export([obj], r"{export_stl}")
-payload["export_stl"] = r"{export_stl}"
-payload["size_kb"] = round(os.path.getsize(r"{export_stl}") / 1024, 1)
+Mesh.export([obj], {json.dumps(str(export_stl))})
+payload["export_stl"] = {json.dumps(str(export_stl))}
+payload["size_kb"] = round(os.path.getsize({json.dumps(str(export_stl))}) / 1024, 1)
 """
 
     return f"""
-import FreeCAD, Part, json, os, math
+import FreeCAD, Part, json, os, sys
+
+sys.path.insert(0, {json.dumps(str(GEOMETRY_DIR))})
+import involute, fc_gear
 
 doc = FreeCAD.newDocument({json.dumps(document_label)})
-num_teeth = {num_teeth}
-m = {module}
-face_width = {face_width_mm}
-bore_r = {bore_diameter_mm} / 2.0
-
-pitch_r = (num_teeth * m) / 2.0
-outer_r = pitch_r + m
-root_r = max(1.0, pitch_r - 1.25 * m)
-
-blank = Part.makeCylinder(outer_r, face_width)
-
-if bore_r > 0.1 and bore_r < root_r:
-    bore = Part.makeCylinder(bore_r, face_width)
-    blank = blank.cut(bore)
-
-angle_step = (2 * math.pi) / num_teeth
-gap_w = m * 1.5708
-
-for i in range(num_teeth):
-    a = i * angle_step
-    gap_box = Part.makeBox(gap_w, outer_r - root_r + 1.0, face_width)
-    gap_box.translate(FreeCAD.Vector(-gap_w / 2.0, root_r, 0))
-    gap_box.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), math.degrees(a))
-    blank = blank.cut(gap_box)
+spec = involute.GearSpec({int(num_teeth)}, {float(module)}, {float(pressure_angle_deg)}, backlash={float(backlash_mm)})
+shape = fc_gear.gear_solid(spec, {float(face_width_mm)}, {float(helix)}, herringbone={gear_type == "herringbone"})
+bore_r = {float(bore_diameter_mm)} / 2.0
+if bore_r > 0.05:
+    shape = shape.cut(Part.makeCylinder(bore_r, {float(face_width_mm)} + 2.0, FreeCAD.Vector(0, 0, -1.0)))
 
 obj = doc.addObject("Part::Feature", {json.dumps(label)})
-obj.Shape = blank
+obj.Shape = shape
 doc.recompute()
 
 payload = {{
@@ -271,10 +311,17 @@ payload = {{
     "object": obj.Name,
     "label": obj.Label,
     "gear_type": {json.dumps(gear_type)},
-    "num_teeth": num_teeth,
-    "module": m,
-    "pitch_diameter_mm": pitch_r * 2.0,
-    "face_width_mm": face_width,
+    "num_teeth": spec.teeth,
+    "module": spec.module,
+    "pressure_angle_deg": spec.pressure_angle_deg,
+    "helix_angle_deg": {float(helix)},
+    "pitch_diameter_mm": round(2 * spec.pitch_radius, 4),
+    "base_diameter_mm": round(2 * spec.base_radius, 4),
+    "tip_diameter_mm": round(2 * spec.tip_radius, 4),
+    "root_diameter_mm": round(2 * spec.root_radius, 4),
+    "face_width_mm": {float(face_width_mm)},
+    "backlash_mm": spec.backlash,
+    "valid": obj.Shape.isValid(),
     "volume_mm3": round(float(obj.Shape.Volume), 3),
 }}
 {export_block}
