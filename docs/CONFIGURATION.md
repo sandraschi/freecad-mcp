@@ -6,7 +6,7 @@ Ports: **10944** backend (FastAPI+FastMCP SSE), **10945** frontend (Vite), **119
 
 | Var | Default | Purpose |
 |-----|---------|---------|
-| `FREECAD_PATH` | `D:\Dev\repos\FreeCAD\...\FreeCAD.exe` | FreeCAD binary for bridge/subprocess |
+| `FREECAD_PATH` | `D:\Dev\tools\FreeCAD\...\bin\FreeCAD.exe` (auto-detected) | FreeCAD binary for bridge/subprocess |
 | `FREECAD_MCP_WORK_DIR` | `%TEMP%\freecad_mcp_work` | uploads/output/fluidx3d_cases |
 | `FREECAD_MCP_DEPOT` | `%LOCALAPPDATA%\freecad-mcp\depot` | Persistent CAD depot |
 | `FC_BRIDGE_PORT` | `11968` | TCP bridge |

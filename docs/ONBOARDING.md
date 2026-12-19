@@ -16,7 +16,7 @@ FreeCAD MCP exposes parametric CAD, BIM/IFC, OpenFOAM+FluidX3D CFD, and CalculiX
 
 ## Prerequisites outside this repo
 
-- **FreeCAD 1.1.1** — `winget install FreeCAD.FreeCAD` or extract `FreeCAD_1.1.1-Windows-x86_64-py311` to `D:\Dev\repos\FreeCAD\...` (set `FREECAD_PATH` if non-default).
+- **FreeCAD 26.3 or 1.1.x** - installer or portable `.7z` from https://github.com/FreeCAD/FreeCAD/releases (free); fleet: extract the portable build to `D:\Dev\tools\FreeCAD\...` (set `FREECAD_PATH` if non-default).
 - **Python 3.12+** + `uv` (`pip install uv` or `winget install --id=astral-sh.uv`).
 - **Node 22** (`winget install OpenJS.NodeJS.LTS`) + `npm` (for `webapp/`).
 - **Rust + Tauri CLI** (only for `just tauri-build`): `rustup` + `cargo install tauri-cli` or `npm i -D @tauri-apps/cli` (repo vendors it).

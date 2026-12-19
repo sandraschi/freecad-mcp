@@ -106,9 +106,12 @@ function Resolve-FreeCadExe {
     if ($env:ProgramFiles) { $patterns += (Join-Path $env:ProgramFiles 'FreeCAD*\bin\FreeCAD.exe') }
     if (${env:ProgramFiles(x86)}) { $patterns += (Join-Path ${env:ProgramFiles(x86)} 'FreeCAD*\bin\FreeCAD.exe') }
     if ($env:LOCALAPPDATA) { $patterns += (Join-Path $env:LOCALAPPDATA 'Programs\FreeCAD*\bin\FreeCAD.exe') }
-    $patterns += 'D:\Dev\repos\FreeCAD\*\bin\FreeCAD.exe'
-    # Portable builds keep FreeCAD.exe at the version-dir root (no bin\ subfolder).
-    $patterns += 'D:\Dev\repos\FreeCAD\*\FreeCAD.exe'
+    # Fleet location since 2026-12-19 is D:\Dev\tools\FreeCAD; D:\Dev\repos\FreeCAD is the old one.
+    foreach ($fleetRoot in @('D:\Dev\tools\FreeCAD', 'D:\Dev\repos\FreeCAD')) {
+        $patterns += (Join-Path $fleetRoot '*\bin\FreeCAD.exe')
+        # Portable builds also have a FreeCAD.exe launcher at the version-dir root.
+        $patterns += (Join-Path $fleetRoot '*\FreeCAD.exe')
+    }
     foreach ($pattern in $patterns) {
         if (-not $pattern) { continue }
         $found = Get-ChildItem -Path $pattern -ErrorAction SilentlyContinue | Select-Object -First 1

@@ -3,7 +3,7 @@
 import os
 import sys
 
-fc_bin = r"D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin"
+fc_bin = r"D:\Dev\tools\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin"
 sys.path = [p for p in sys.path if "freecad" not in p.lower()]
 sys.path.insert(0, fc_bin)
 os.chdir(fc_bin)
@@ -26,7 +26,7 @@ for i, obj in enumerate(objs):
     safe = "".join(c for c in name if c.isalnum() or c in "_-").strip() or f"part_{i:02d}"
     path = os.path.join(OUT, f"boomy_{i:02d}_{safe}.stl")
     try:
-        shapes = [obj] if not hasattr(obj, "Shape") or obj.Shape.isNull() else [obj]
+        shapes = [obj]
         Mesh.export(shapes, path)
         sz = os.path.getsize(path) / 1024
         print(f"  [{i}] {name} — {sz:.0f} KB", flush=True)

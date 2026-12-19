@@ -29,7 +29,7 @@ Uses `FreeCADCmd.exe` subprocess. No GUI needed. Limited STEP support (no AP214 
 
 Download from [FreeCAD 1.1.1+ releases](https://github.com/FreeCAD/FreeCAD/releases). Portable or installed — both work.
 
-Default path: `D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe`
+Default path: `D:\Dev\tools\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe`
 
 ### Override path
 
@@ -44,7 +44,7 @@ $env:FREECAD_PATH = "C:\Program Files\FreeCAD 1.1\bin\FreeCADCmd.exe"
 # FreeCAD 1.1.1, build ...
 
 # Or check via the FreeCAD Python interpreter:
-& "D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\python.exe" -c "import FreeCAD; print(FreeCAD.Version())"
+& "D:\Dev\tools\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\python.exe" -c "import FreeCAD; print(FreeCAD.Version())"
 # ['1', '1', '1', ...]
 ```
 

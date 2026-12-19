@@ -20,7 +20,7 @@ FreeCAD MCP exposes FreeCAD 3D modeling, architecture/BIM design, CFD fluid simu
 Download from [FreeCAD 1.1.1+ releases](https://github.com/FreeCAD/FreeCAD/releases). Set the path:
 
 ```powershell
-$env:FREECAD_PATH = "D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe"
+$env:FREECAD_PATH = "D:\Dev\tools\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe"
 ```
 
 Verify:

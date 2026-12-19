@@ -96,7 +96,7 @@ The server operates in three modes: stdio (Claude Desktop), HTTP/SSE (Cursor, an
 
 ## Environment Variables
 
-FREECAD_PATH — path to FreeCAD.exe. Auto-detected from three candidate paths: D:\Dev\repos\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe (primary), the repo root FreeCAD.exe, and an extracted portable location in TEMP. Falls back to the primary path if none found.
+FREECAD_PATH - path to FreeCAD.exe. If unset, the server picks the newest bin\FreeCAD.exe under D:\Dev\tools\FreeCAD (old location D:\Dev\repos\FreeCAD still searched), %ProgramFiles%\FreeCAD* and %LOCALAPPDATA%\Programs\FreeCAD*, preferring calendar releases (26.3) over 1.1.x. Falls back to D:\Dev\tools\FreeCAD\FreeCAD_1.1.1-Windows-x86_64-py311\bin\FreeCAD.exe if none is found.
 
 FC_BRIDGE_PORT — TCP port for the FreeCAD bridge connection (default: 11968). The bridge runs inside the FreeCAD GUI process and provides access to the full OCCT geometry kernel via JSON-RPC over TCP.
 
