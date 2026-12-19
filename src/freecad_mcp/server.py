@@ -13,6 +13,7 @@ import collections
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -450,9 +451,28 @@ if _bridge_urls:
 # ── Response builder ─────────────────────────────────────────────────────────
 
 
+_FREECAD_SCRIPT_ERROR = re.compile(r"Exception while processing file:[^\[]*\[(?P<msg>.*?)\]\s*$", re.S | re.M)
+
+
+def _freecad_script_error(out: str, err: str) -> str | None:
+    """Return FreeCADCmd's script exception message, or None when the script did not raise."""
+    for text in (err, out):
+        if text and "Exception while processing file:" in text:
+            m = _FREECAD_SCRIPT_ERROR.search(text)
+            return (m.group("msg") if m else text).strip() or "FreeCAD script raised an exception"
+    return None
+
+
 def _build_result(script_type: str, out: str, err: str, code: int, extra: dict | None = None) -> dict:
-    """Parse FreeCAD subprocess output into a standard result dict."""
-    result = {"success": code == 0, "type": script_type, "exit_code": code}
+    """Parse FreeCAD subprocess output into a standard result dict.
+
+    FreeCADCmd exits 0 even when the script raises; it only prints
+    "Exception while processing file: <script> [<message>]". That counts as a failure.
+    """
+    script_error = _freecad_script_error(out, err)
+    result = {"success": code == 0 and script_error is None, "type": script_type, "exit_code": code}
+    if script_error is not None:
+        result["error"] = script_error
     if extra:
         result.update(extra)
     lines = [ln.strip() for ln in out.split("\n") if ln.strip()]
@@ -671,16 +691,19 @@ async def model_info(
 
     ext = Path(file_name).suffix.lower()
     if ext in (".step", ".stp"):
+        # FreeCAD.openDocument reads only .FCStd ("Invalid project file" on STEP):
+        # import the STEP into a new document instead.
         script = f"""
-import FreeCAD, json
-doc = FreeCAD.openDocument(r"{path}")
+import FreeCAD, Import, json
+doc = FreeCAD.newDocument("ModelInfo")
+Import.insert(r"{path}", doc.Name)
 doc.recompute()
 infos = []
 for o in doc.Objects:
     try:
         s = o.Shape
         if s and s.Solids:
-            bb = s.BoundingBox
+            bb = s.BoundBox
             infos.append({{
                 "name": o.Label,
                 "solids": len(s.Solids),
@@ -688,7 +711,7 @@ for o in doc.Objects:
                 "bbox": {{"xmin": bb.XMin, "ymin": bb.YMin, "zmin": bb.ZMin, "xmax": bb.XMax, "ymax": bb.YMax, "zmax": bb.ZMax}}
             }})
     except Exception:
-        logger.debug("Skipping object without shape in model_info", exc_info=True)
+        pass  # object without a usable shape (runs inside FreeCAD: no logger here)
 print(json.dumps({{"objects": infos, "total": len(infos)}}))
 FreeCAD.closeDocument(doc.Name)
 """

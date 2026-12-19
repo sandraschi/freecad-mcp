@@ -25,6 +25,13 @@ All notable changes to the FreeCAD MCP server and webapp.
   `blocking=False` returned before CalculiX wrote results.
 - **FreeCADCmd lookup** is case-insensitive (1.1.1 portable ships `bin\freecad.exe`) and
   the version probe refuses to run the GUI exe, which hangs on `--version`.
+- **Script errors reported as success:** FreeCADCmd exits 0 when a script raises and only
+  prints "Exception while processing file: ... [message]". `_build_result` now returns
+  `success: false` with that message in `error`, for every tool that uses it.
+- **`model_info` on STEP** opened the file with `FreeCAD.openDocument` (reads `.FCStd` only:
+  "Invalid project file") and read `Shape.BoundingBox` (the attribute is `BoundBox`), which a
+  catch-all `except` hid, so it always returned no objects. Now imports the STEP and reads
+  `BoundBox`. Same fixes in the GUI bridge (`model_info` and `open`, used by `step_to_stl`).
 
 ## [0.6.2] - 2026-10-22
 

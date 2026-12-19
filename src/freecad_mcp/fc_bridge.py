@@ -249,10 +249,13 @@ class BridgeHandler(socketserver.StreamRequestHandler):
                 elif method == "open":
                     path = params["path"]
                     name = params.get("name", "Document")
-                    doc = FreeCAD.openDocument(path)
-                    if doc is None:
+                    # openDocument reads only .FCStd; on STEP/IGES it raises instead of
+                    # returning None, so pick by extension and import everything else.
+                    if path.lower().endswith(".fcstd"):
+                        doc = FreeCAD.openDocument(path)
+                    else:
                         doc = FreeCAD.newDocument(name)
-                        Import.insert(path, name)
+                        Import.insert(path, doc.Name)
                     doc.recompute()
                     objs = [
                         {
@@ -291,14 +294,18 @@ class BridgeHandler(socketserver.StreamRequestHandler):
                             },
                         }
                     else:
-                        doc = FreeCAD.openDocument(path)
+                        if path.lower().endswith(".fcstd"):
+                            doc = FreeCAD.openDocument(path)
+                        else:
+                            doc = FreeCAD.newDocument("ModelInfo")
+                            Import.insert(path, doc.Name)
                         doc.recompute()
                         infos = []
                         for o in doc.Objects:
                             try:
                                 s = o.Shape
                                 if s and s.Solids:
-                                    bb = s.BoundingBox
+                                    bb = s.BoundBox
                                     infos.append(
                                         {
                                             "name": o.Label,
