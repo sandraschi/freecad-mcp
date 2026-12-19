@@ -9,6 +9,7 @@ sys.path.insert(0, fc_bin)
 os.chdir(fc_bin)
 
 import FreeCAD
+import Import
 import Mesh
 
 STEP = r"C:\Users\sandr\AppData\Local\Temp\raspbot_v2_step.STEP"
@@ -16,7 +17,9 @@ OUT = r"D:\Dev\repos\yahboom-mcp\webapp\public\assets\meshes"
 os.makedirs(OUT, exist_ok=True)
 
 print("Opening STEP file...", flush=True)
-doc = FreeCAD.openDocument(STEP)
+# openDocument reads only .FCStd ("Invalid project file" on STEP): import into a new document.
+doc = FreeCAD.newDocument("StepExport")
+Import.insert(STEP, doc.Name)
 doc.recompute()
 objs = doc.Objects
 print(f"Objects: {len(objs)}", flush=True)
