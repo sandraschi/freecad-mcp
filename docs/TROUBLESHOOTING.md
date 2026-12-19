@@ -8,8 +8,13 @@ Logs page in the webapp.
 The server looks for FreeCAD in this order:
 
 1. `FREECAD_PATH` environment variable.
-2. Common install locations (`C:\Program Files\FreeCAD\bin\FreeCAD.exe`, then
-   fleet-local candidate paths).
+2. Newest install under `D:\Dev\repos\FreeCAD`, `%ProgramFiles%`, and
+   `%LOCALAPPDATA%\Programs` (calendar **26.3** and legacy **1.1.x** folder names).
+3. Fleet fallback path for FreeCAD 1.1.1 when nothing else is found.
+
+FreeCAD **26.3** note: scripts executed inside `FreeCADCmd` must `import FreeCAD`
+before any other imports in that file ([#34841](https://github.com/FreeCAD/FreeCAD/issues/34841)).
+The TCP bridge macro follows that rule; report hung bridges after upgrading.
 
 Fix: set `FREECAD_PATH` to `FreeCADCmd.exe` (headless) or `FreeCAD.exe` in
 `.env`, then restart. Verify with `freecad_status`.
