@@ -39,6 +39,9 @@ def main():
     prefs = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
     wanted = {
         "ShowNaviCube": ("Bool", False),
+        # Animated camera moves finish on a later redraw and replace the camera set up for a
+        # shot: seen as half the model cut away, surfaces missing, or an empty image.
+        "UseNavigationAnimations": ("Bool", False),
         "CornerCoordSystem": ("Bool", False),
         "Simple": ("Bool", False),
         "Gradient": ("Bool", True),
@@ -82,9 +85,8 @@ def render(FreeCAD):
     doc.recompute()
 
     def save(path, w, h, background="Current"):
-        """saveImage with explicit clipping planes. Offscreen renders reuse whatever near/far
-        planes the last on-screen redraw left, which can be stale: seen as half the model cut
-        away, whole surfaces missing, or an empty image."""
+        """saveImage with near/far planes pinned around the backed-off camera (belt and braces;
+        the clipping failures came from navigation animations, switched off in main())."""
         cam = view.getCameraNode()
         cam.nearDistance.setValue(1.0)
         cam.farDistance.setValue(cam.focalDistance.getValue() + 4000.0)
@@ -102,7 +104,7 @@ def render(FreeCAD):
         pos = cam.position.getValue()
         cam.position.setValue(pos + back * 2000.0)
         cam.focalDistance.setValue(cam.focalDistance.getValue() + 2000.0)
-        # The first offscreen render after a camera change can use stale clipping planes.
+        # One throwaway render settles the view before the real shot.
         FreeCADGui.updateGui()
         scratch = os.path.join(OUT, "_warmup.png")
         save(scratch, 320, 240, "Current")
