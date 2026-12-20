@@ -293,13 +293,14 @@ def derive(raw: dict, cfg: dict) -> dict:
     }
 
 
-def export_sources(f3d_path: str, dest: str) -> str:
-    """Committed FluidX3D sources (git HEAD) into dest/src; the clone may be dirty."""
+def export_sources(f3d_path: str, dest: str, extra: tuple[str, ...] = ()) -> str:
+    """Committed FluidX3D sources (git HEAD) into dest/src, plus any extra top-level files
+    (e.g. the MSVC project). The clone may be dirty and is never written to."""
     if os.path.isdir(dest):
         shutil.rmtree(dest)
     os.makedirs(dest)
     tar = subprocess.run(
-        ["git", "-C", f3d_path, "archive", "HEAD", "src"], capture_output=True, check=True, timeout=120
+        ["git", "-C", f3d_path, "archive", "HEAD", "src", *extra], capture_output=True, check=True, timeout=120
     ).stdout
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(dest, filter="data")

@@ -693,7 +693,10 @@ def _generate_stl_imports(
     stl_files: list[str],
     stl_configs: list[dict] | None = None,
 ) -> str:
-    """Generate STL import C++ code with per-object type flag assignment."""
+    """Generate STL import C++ code with per-object type flag assignment.
+
+    Paths are written absolute: the binary lives in <case>/bin, and the old relative
+    "../stl/<name>" pointed at <case>/stl, where setup never put the file."""
     if not stl_files:
         return "    // No STL geometry - using pure primitive boundaries"
 
@@ -701,9 +704,9 @@ def _generate_stl_imports(
 
     lines = []
     for i, stl_path in enumerate(stl_files):
-        fname = os.path.basename(stl_path)
+        cpp_path = os.path.abspath(stl_path).replace("\\", "/")
         type_flag = configs[i].get("type_flag", "TYPE_S|TYPE_X") if i < len(configs) else "TYPE_S|TYPE_X"
-        lines.append(f'    Mesh* mesh_{i} = read_stl(get_exe_path() + "../stl/{fname}");')
+        lines.append(f'    Mesh* mesh_{i} = read_stl("{cpp_path}");')
         lines.append(f"    mesh_{i}->translate(mid - 0.5f * (mesh_{i}->pmin + mesh_{i}->pmax));")
         lines.append(f"    lbm.voxelize_mesh_on_device(mesh_{i}, {type_flag});")
     return "\n".join(lines)
@@ -1276,6 +1279,8 @@ def register_fluidx3d_tools(
                 dst = os.path.join(case_dir, os.path.basename(src_path))
                 if os.path.abspath(src_path).lower() != os.path.abspath(dst).lower():
                     await asyncio.to_thread(shutil.copy, src_path, dst)
+            # The binary reads the copies in the case folder.
+            stl_files = [os.path.join(case_dir, os.path.basename(p)) for p in stl_files]
 
         # LBM unit conversion (keep u <= 0.1 for stability)
         lbm_velocity = min(velocity_ms * 0.05, 0.08)
@@ -1409,7 +1414,8 @@ def register_fluidx3d_tools(
             "si_density": density_kgm3,
             "lbm_length": lbm_length,
             "lbm_velocity": lbm_velocity,
-            "stl_files": [os.path.basename(s) for s in stl_files],
+            # absolute (forward slashes, no JSON escapes needed): the runner binary sits elsewhere
+            "stl_files": [os.path.abspath(s).replace("\\", "/") for s in stl_files],
         }
         with open(os.path.join(case_dir, "config.json"), "w") as f:
             json.dump(runner_cfg, f, indent=2)
@@ -1533,11 +1539,16 @@ def register_fluidx3d_tools(
                 },
             }
 
-        # Copy setup into FluidX3D source tree
-        f3d_src = os.path.join(f3d_path, "src")
-        if not os.path.isdir(f3d_src):
-            return {"success": False, "error": f"FluidX3D src/ not found at {f3d_src}. Is FluidX3D cloned correctly?"}
-
+        # Build from an exported copy of the committed sources in <case>/f3d: the clone stays
+        # untouched (copying setup.cpp/defines.hpp into it left it dirty for every later build).
+        if not os.path.isdir(os.path.join(f3d_path, "src")):
+            return {"success": False, "error": f"FluidX3D src/ not found in {f3d_path}. Is FluidX3D cloned correctly?"}
+        build_root = os.path.join(case_dir, "f3d")
+        extra = ("FluidX3D.vcxproj", "FluidX3D.sln") if compiler == "msvc" else ()
+        try:
+            f3d_src = await asyncio.to_thread(_periodic.export_sources, f3d_path, build_root, extra)
+        except subprocess.CalledProcessError as e:
+            return {"success": False, "error": f"git archive of the FluidX3D clone failed: {e.stderr!r:.500}"}
         await asyncio.to_thread(shutil.copy, setup_src, os.path.join(f3d_src, "setup.cpp"))
         await asyncio.to_thread(shutil.copy, defines_src, os.path.join(f3d_src, "defines.hpp"))
 
@@ -1556,7 +1567,7 @@ def register_fluidx3d_tools(
 
         t0 = time.time()
         compile_timeout = int(os.environ.get("FREECAD_F3D_COMPILE_TIMEOUT_S", "300"))
-        opencl_inc, opencl_lib = _opencl_paths(f3d_path)
+        opencl_inc, opencl_lib = _opencl_paths(build_root)
         stdout_text = ""
         stderr_text = ""
 
@@ -1564,15 +1575,15 @@ def register_fluidx3d_tools(
             vcvars = await asyncio.to_thread(_find_vs_vcvars64)
             if not vcvars:
                 return {"success": False, "error": "MSVC vcvars64.bat not found. Install VS Build Tools C++ workload."}
-            vcxproj = os.path.join(f3d_path, "FluidX3D.vcxproj")
+            vcxproj = os.path.join(build_root, "FluidX3D.vcxproj")
             if not os.path.isfile(vcxproj):
                 return {"success": False, "error": f"FluidX3D.vcxproj not found at {vcxproj}"}
-            built_exe = os.path.join(f3d_path, "bin", "FluidX3D.exe")
+            built_exe = os.path.join(build_root, "bin", "FluidX3D.exe")
             cmd = f'call "{vcvars}" >nul && msbuild "{vcxproj}" /nologo /p:Configuration=Release /p:Platform=x64 /m'
             try:
                 proc = await asyncio.create_subprocess_shell(
                     cmd,
-                    cwd=f3d_path,
+                    cwd=build_root,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
@@ -1604,7 +1615,7 @@ def register_fluidx3d_tools(
             try:
                 proc = await asyncio.create_subprocess_exec(
                     *cmd,
-                    cwd=f3d_path,
+                    cwd=build_root,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
@@ -1685,11 +1696,10 @@ def register_fluidx3d_tools(
             prebuilt = _find_prebuilt(F3D_CASE_DIR, f3d_path)
             if prebuilt and f3d_path:
                 setup_src = os.path.join(case_dir, "setup.cpp")
-                defines_src = os.path.join(case_dir, "defines.hpp")
-                f3d_src = os.path.join(f3d_path, "src")
-                if os.path.isfile(setup_src) and os.path.isdir(f3d_src):
-                    await asyncio.to_thread(shutil.copy, setup_src, os.path.join(f3d_src, "setup.cpp"))
-                    await asyncio.to_thread(shutil.copy, defines_src, os.path.join(f3d_src, "defines.hpp"))
+                # A prebuilt binary has its setup compiled in (or, for the runner, reads
+                # config.json), so the case's setup.cpp is not copied anywhere: copying it into
+                # the clone changed nothing for this run and left the clone dirty.
+                if os.path.isfile(setup_src):
                     os.makedirs(os.path.join(case_dir, "bin"), exist_ok=True)
                     await asyncio.to_thread(shutil.copy, prebuilt, binary_path)
                     os.chmod(binary_path, 0o755)  # noqa: S103
@@ -1697,7 +1707,7 @@ def register_fluidx3d_tools(
                 else:
                     return {
                         "success": False,
-                        "error": f"Binary not found at {binary_path} and cannot stage setup.cpp. Run cfd_fluidx3d_compile first.",
+                        "error": f"Binary not found at {binary_path} and the case has no setup.cpp. Run cfd_fluidx3d_setup and cfd_fluidx3d_compile first.",
                     }
             else:
                 return {

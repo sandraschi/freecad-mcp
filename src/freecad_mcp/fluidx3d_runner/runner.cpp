@@ -179,7 +179,8 @@ void main_setup() {
 
     // STL import
     // STL files path: read stl_files array from config
-    // FluidX3D reads STL from ../stl/ relative to executable
+    // Absolute paths (what freecad-mcp writes) are used as given; a bare name is looked up in
+    // ../stl/ relative to the executable, as before.
     pos = 0;
     auto stl_section_start = cfg.find("\"stl_files\"", pos);
     if (stl_section_start != std::string::npos) {
@@ -195,7 +196,8 @@ void main_setup() {
                 stl_pos = qe + 1;
                 if (stl_name.empty()) break;
                 print_info("Runner loading STL: " + stl_name);
-                auto mesh = read_stl(get_exe_path() + "../stl/" + stl_name);
+                const bool absolute = stl_name[0] == '/' || (stl_name.size() > 1 && stl_name[1] == ':');
+                auto mesh = read_stl(absolute ? stl_name : get_exe_path() + "../stl/" + stl_name);
                 mesh->translate(mid - 0.5f * (mesh->pmin + mesh->pmax));
                 lbm.voxelize_mesh_on_device(mesh, TYPE_S);
                 delete mesh;

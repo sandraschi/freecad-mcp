@@ -35,6 +35,14 @@ All notable changes to the FreeCAD MCP server and webapp.
   `backlash_mm`; returns base, tip and root diameters and `valid`.
 
 ### Fixed
+- **FluidX3D compile wrote into the user's FluidX3D clone**: every velocity-inlet build (g++
+  and MSVC) copied `setup.cpp`/`defines.hpp` into the clone, leaving it dirty, and staging a
+  prebuilt binary did the same for no effect. Builds now use an export of the clone's committed
+  sources in `<case>/f3d`; the clone is never written.
+- **FluidX3D STL geometry could not be found**: generated code read `<exe>/../stl/<name>`
+  (`<case>/stl/`), but setup copies the STL to `<case>/`. Setup code and the runner's
+  `config.json` now carry absolute paths; the runner still accepts bare names.
+- Removed `templates/fluidx3d_setup.template.cpp`, which nothing used.
 - **Example renders could come out clipped, missing surfaces, or blank**: FreeCAD's navigation
   animations (on by default) finish on a later redraw and replace the camera a script set up.
   The renderers now switch `UseNavigationAnimations` off for the run and restore it. (An
