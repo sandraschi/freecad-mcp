@@ -25,6 +25,8 @@ from typing import Annotated
 
 from pydantic import Field
 
+from freecad_mcp.tools import fluidx3d_periodic as _periodic
+
 logger = logging.getLogger("freecad-mcp.fluidx3d")
 
 _README_ONLY = {"readonly": True}
@@ -786,6 +788,18 @@ def _generate_setup_cpp(
     )
 
 
+def _case_config(case_dir: str) -> dict:
+    """The .f3d_config.json cfd_fluidx3d_setup wrote, or {}."""
+    path = os.path.join(case_dir, ".f3d_config.json")
+    if not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
 # ── Registration ─────────────────────────────────────────────────────────────
 
 
@@ -806,6 +820,141 @@ def register_fluidx3d_tools(
 
     F3D_CASE_DIR = os.path.join(work_dir, "fluidx3d_cases")
     os.makedirs(F3D_CASE_DIR, exist_ok=True)
+
+    def _resolve_input(name: str) -> str | None:
+        if os.path.isabs(name):
+            return name if os.path.isfile(name) else None
+        for cand in (os.path.join(upload_dir, name), os.path.join(output_dir, name)):
+            if os.path.isfile(cand):
+                return os.path.abspath(cand)
+        return None
+
+    async def _setup_periodic(
+        *,
+        case_name: str,
+        domain_type: str,
+        Nx: int,
+        Ny: int,
+        Nz: int,
+        length_m: float,
+        viscosity_m2s: float,
+        density_kgm3: float,
+        time_steps: int,
+        fx: float,
+        nu: float,
+        fluid_geometry: str,
+        stl_unit_m: float,
+        hydraulic_diameter_m: float,
+        probe_x: int,
+        chunk: int,
+        tol: float,
+    ) -> dict:
+        """cfd_fluidx3d_setup for drive_mode='periodic_force' (see fluidx3d_periodic)."""
+        if fx == 0.0:
+            return {"success": False, "error": "periodic_force needs a nonzero fx_lbm (volume force, lattice units)."}
+        if probe_x >= Nx:
+            return {"success": False, "error": f"probe_x must be below resolution_x ({Nx})."}
+        f3d_path = _find_fluidx3d()
+        if not f3d_path:
+            return {
+                "success": False,
+                "error": "FluidX3D not found. Clone: git clone https://github.com/ProjectPhysX/FluidX3D.git",
+            }
+
+        case_dir = os.path.join(F3D_CASE_DIR, case_name)
+        os.makedirs(case_dir, exist_ok=True)
+        dx = length_m / Nx
+        geometry_path = ""
+        if fluid_geometry:
+            src = _resolve_input(fluid_geometry)
+            if not src:
+                return {
+                    "success": False,
+                    "error": f"fluid_geometry '{fluid_geometry}' not found (absolute path, uploads or outputs).",
+                }
+            geometry_path = os.path.join(case_dir, os.path.basename(src))
+            if os.path.abspath(src).lower() != os.path.abspath(geometry_path).lower():
+                await asyncio.to_thread(shutil.copy, src, geometry_path)
+            kind = "stl" if src.lower().endswith(".stl") else "mask"
+            if kind == "mask" and os.path.getsize(geometry_path) != Nx * Ny * Nz:
+                return {
+                    "success": False,
+                    "error": f"fluid mask has {os.path.getsize(geometry_path)} bytes, need Nx*Ny*Nz = {Nx * Ny * Nz}.",
+                }
+        else:
+            kind = "pipe" if domain_type in ("pipe", "nozzle") else "duct"
+
+        geometry = _periodic.geometry_code(
+            kind, geometry_path=geometry_path, stl_scale=_periodic.stl_scale_cells(stl_unit_m, dx)
+        )
+        cpp = _periodic.generate_setup_cpp(
+            case_name=case_name,
+            Nx=Nx,
+            Ny=Ny,
+            Nz=Nz,
+            nu=nu,
+            fx=fx,
+            geometry=geometry,
+            case_dir=case_dir,
+            max_steps=time_steps,
+            chunk=chunk,
+            tol=tol,
+            probe_x=probe_x,
+        )
+        defines, enabled = _periodic.patch_defines(await asyncio.to_thread(_read_stock_defines, f3d_path), case_name)
+        setup_path = os.path.join(case_dir, "setup.cpp")
+        with open(setup_path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(cpp)
+        with open(os.path.join(case_dir, "defines.hpp"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(defines)
+        for stale in (_periodic.RESULT_FILE, _periodic.HISTORY_FILE):
+            if os.path.isfile(os.path.join(case_dir, stale)):
+                os.remove(os.path.join(case_dir, stale))
+
+        d_h_cells = (
+            hydraulic_diameter_m / dx
+            if hydraulic_diameter_m > 0
+            else _periodic.default_hydraulic_diameter_cells(kind, Ny, Nz)
+        )
+        cfg = {
+            "case_name": case_name,
+            "drive_mode": "periodic_force",
+            "domain_type": domain_type,
+            "geometry": kind,
+            "geometry_file": geometry_path or None,
+            "resolution": [Nx, Ny, Nz],
+            "cells": Nx * Ny * Nz,
+            "lbm_nu": nu,
+            "fx": fx,
+            "si_length": length_m,
+            "si_viscosity": viscosity_m2s,
+            "si_density": density_kgm3,
+            "hydraulic_diameter_cells": d_h_cells,
+            "probe_x": probe_x,
+            "time_steps": time_steps,
+            "steady_chunk": chunk,
+            "steady_tol": tol,
+        }
+        with open(os.path.join(case_dir, ".f3d_config.json"), "w") as f:
+            json.dump(cfg, f)
+        return {
+            "success": True,
+            "case_name": case_name,
+            "data": {
+                "setup_file": setup_path,
+                "drive_mode": "periodic_force",
+                "geometry": kind,
+                "resolution": f"{Nx}x{Ny}x{Nz}",
+                "cells": Nx * Ny * Nz,
+                "dx_m": dx,
+                "lbm_nu": nu,
+                "fx_lbm": fx,
+                "pressure_drop_lbm": fx * Nx,
+                "hydraulic_diameter_cells": d_h_cells,
+                "defines": enabled,
+                "next": "cfd_fluidx3d_compile, cfd_fluidx3d_run, then cfd_fluidx3d_results",
+            },
+        }
 
     # ── cfd_fluidx3d_status ──────────────────────────────────────────────
 
@@ -949,6 +1098,47 @@ def register_fluidx3d_tools(
         ] = "fixed_rho",
         # Gap 8: 2D mode
         mode_2d: Annotated[bool, Field(description="Enable 2D simulation mode. Forces Nz=1.")] = False,
+        # Pressure-driven internal flow
+        drive_mode: Annotated[
+            str,
+            Field(
+                description="velocity_inlet (default: TYPE_E inlet on x=0) or periodic_force (no inlet/outlet, "
+                "periodic in x, driven by volume force fx_lbm; reports Q, mean speed, Re and pressure drop)."
+            ),
+        ] = "velocity_inlet",
+        fx_lbm: Annotated[
+            float, Field(description="periodic_force: volume force in x, lattice units (pressure drop = fx*Nx).")
+        ] = 0.0,
+        lbm_nu: Annotated[
+            float,
+            Field(description="periodic_force: lattice viscosity (0 = 1/6). TRT is stable down to ~0.004.", ge=0.0),
+        ] = 0.0,
+        fluid_geometry: Annotated[
+            str,
+            Field(
+                description="periodic_force: channel geometry, everything else solid. A .stl of the fluid volume "
+                "(centred, scaled by stl_unit_m/dx) or a raw uint8 mask of Nx*Ny*Nz bytes (x fastest, nonzero = "
+                "fluid). Absolute path or a file in uploads/outputs. Empty = duct (channel/box) or pipe."
+            ),
+        ] = "",
+        stl_unit_m: Annotated[
+            float, Field(description="periodic_force: metres per STL unit (0.001 = mm).", gt=0.0)
+        ] = 0.001,
+        hydraulic_diameter_m: Annotated[
+            float, Field(description="periodic_force: hydraulic diameter for Re (0 = from duct/pipe shape).", ge=0.0)
+        ] = 0.0,
+        probe_x: Annotated[
+            int, Field(description="periodic_force: Q is averaged over planes x=probe_x and x=Nx-1-probe_x.", ge=0)
+        ] = 0,
+        steady_chunk: Annotated[
+            int, Field(description="periodic_force: steps between steady-state checks.", ge=10)
+        ] = 1000,
+        steady_tol: Annotated[
+            float,
+            Field(
+                description="periodic_force: steady when |dQ|/Q per chunk stays below this 3 chunks running.", gt=0.0
+            ),
+        ] = 2e-5,
     ) -> dict:
         """Generate a FluidX3D C++ setup file for GPU CFD simulation.
 
@@ -977,7 +1167,37 @@ def register_fluidx3d_tools(
         await cfd_fluidx3d_setup(case_name="airfoil_gpu", domain_type="stl", stl_file="naca0012.stl", resolution_x=768, time_steps=100000)
         await cfd_fluidx3d_setup(case_name="parabolic_pipe", profile_shape="parabolic", resolution_x=512)
         await cfd_fluidx3d_setup(case_name="free_surface", domain_type="box", free_surface=True, fill_fraction=0.5)
+        await cfd_fluidx3d_setup(case_name="valve", drive_mode="periodic_force", fx_lbm=5.9e-6, lbm_nu=0.004, fluid_geometry="valve_mask.raw", resolution_x=1111, resolution_y=262, resolution_z=32, length_m=0.1111, hydraulic_diameter_m=0.003, time_steps=400000)
+
+        drive_mode="periodic_force" measures pressure-driven internal flow: the domain is
+        periodic in x and driven by a uniform volume force fx_lbm (exactly a pressure drop of
+        fx*Nx for incompressible flow, with no density gradient). length_m is the domain length
+        in x, so dx = length_m / resolution_x. The run stops when Q is steady; read Q, mean
+        speed, Re and the pressure drop (lattice and SI) with cfd_fluidx3d_results.
         """
+        if drive_mode not in _periodic.DRIVE_MODES:
+            return {"success": False, "error": f"drive_mode must be one of {_periodic.DRIVE_MODES}."}
+        if drive_mode == "periodic_force":
+            return await _setup_periodic(
+                case_name=case_name,
+                domain_type=domain_type,
+                Nx=resolution_x,
+                Ny=resolution_y,
+                Nz=resolution_z,
+                length_m=length_m,
+                viscosity_m2s=viscosity_m2s,
+                density_kgm3=density_kgm3,
+                time_steps=time_steps,
+                fx=fx_lbm,
+                nu=lbm_nu or 1.0 / 6.0,
+                fluid_geometry=fluid_geometry,
+                stl_unit_m=stl_unit_m,
+                hydraulic_diameter_m=hydraulic_diameter_m,
+                probe_x=probe_x,
+                chunk=steady_chunk,
+                tol=steady_tol,
+            )
+
         # Gap 8: 2D mode forces Nz = 1
         if mode_2d:
             resolution_z = 1
@@ -1276,6 +1496,43 @@ def register_fluidx3d_tools(
                 "error": f"setup.cpp not found in case '{case_name}'. Run cfd_fluidx3d_setup first.",
             }
 
+        if _case_config(case_dir).get("drive_mode") == "periodic_force":
+            # Build from an exported copy of the committed sources: the clone stays untouched.
+            if compiler == "msvc":
+                return {"success": False, "error": "drive_mode=periodic_force builds with g++ or clang++; none found."}
+            bin_dir = os.path.join(case_dir, "bin")
+            os.makedirs(bin_dir, exist_ok=True)
+            binary_path = os.path.join(bin_dir, f"fluidx3d_{case_name}" + (".exe" if os.name == "nt" else ""))
+            import time
+
+            t0 = time.time()
+            timeout = int(os.environ.get("FREECAD_F3D_COMPILE_TIMEOUT_S", "300"))
+            try:
+                code, log = await asyncio.to_thread(
+                    _periodic.compile_exported, f3d_path, case_dir, compiler, binary_path, timeout
+                )
+            except subprocess.TimeoutExpired:
+                return {"success": False, "error": f"{compiler} compilation timed out after {timeout}s"}
+            except subprocess.CalledProcessError as e:
+                return {"success": False, "error": f"git archive of the FluidX3D clone failed: {e.stderr!r:.500}"}
+            if code != 0 or not os.path.isfile(binary_path):
+                return {
+                    "success": False,
+                    "error": f"Compilation failed (exit {code})",
+                    "data": {"compiler": compiler, "stderr": log[-8000:], "binary_expected": binary_path},
+                }
+            return {
+                "success": True,
+                "case_name": case_name,
+                "data": {
+                    "binary": binary_path,
+                    "compiler": compiler,
+                    "compile_time_s": round(time.time() - t0, 2),
+                    "build_dir": os.path.join(case_dir, "f3d"),
+                    "warnings": log[:2000],
+                },
+            }
+
         # Copy setup into FluidX3D source tree
         f3d_src = os.path.join(f3d_path, "src")
         if not os.path.isdir(f3d_src):
@@ -1561,6 +1818,21 @@ def register_fluidx3d_tools(
         case_dir = os.path.join(F3D_CASE_DIR, case_name)
         if not os.path.isdir(case_dir):
             return {"success": False, "error": f"Case '{case_name}' not found."}
+
+        cfg = _case_config(case_dir)
+        if cfg.get("drive_mode") == "periodic_force":
+            res_path = os.path.join(case_dir, _periodic.RESULT_FILE)
+            if not os.path.isfile(res_path):
+                return {"success": False, "error": "No periodic_result.txt. Run cfd_fluidx3d_run first (see run.log)."}
+            with open(res_path, encoding="utf-8") as f:
+                raw = _periodic.parse_result(f.read())
+            if "q" not in raw or "area_cells" not in raw:
+                return {"success": False, "error": f"Incomplete result file: {res_path}"}
+            return {
+                "success": True,
+                "case_name": case_name,
+                "data": {"drive_mode": "periodic_force", **_periodic.derive(raw, cfg), "raw": raw, "config": cfg},
+            }
 
         log_path = os.path.join(case_dir, "run.log")
         if not os.path.isfile(log_path):
