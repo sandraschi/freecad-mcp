@@ -20,6 +20,17 @@ All notable changes to the FreeCAD MCP server and webapp.
   sealed print or a base with a clear lid, with hose barbs. `flow_valve.py` measures it with
   FluidX3D on the GPU from the same centre lines as the CAD part: diodicity 1.03 at Re 38 up
   to 1.23 at Re 279, grid-checked at 20/30/40 cells across the channel.
+- **FluidX3D pressure-driven internal flow**: `cfd_fluidx3d_setup(drive_mode="periodic_force",
+  fx_lbm=...)` makes the domain periodic in x and drives it with a volume force (a pressure
+  drop of fx*Nx without a density gradient), with TRT, VOLUME_FORCE and no FP16. The run stops
+  when the flow rate Q changes by less than `steady_tol` per `steady_chunk` steps; a
+  NaN/speed guard stops runaway runs. `cfd_fluidx3d_results` reports Q, mean speed, Re (from
+  `hydraulic_diameter_m`, or the duct/pipe shape), the pressure drop in lattice and SI units,
+  mass balance and a `valid` flag (steady and mean speed below Mach 0.08). Geometry: duct,
+  pipe, a fluid STL (`fluid_geometry`, everything outside is solid) or a raw uint8 fluid
+  mask. These cases compile from an exported copy of the committed FluidX3D sources, so the
+  clone is not modified. The default `velocity_inlet` mode is unchanged. Code in
+  `tools/fluidx3d_periodic.py`, 25 tests.
 - `freecad_model(operation="gear")`: `gear_type="herringbone"`, `helix_angle_deg`,
   `backlash_mm`; returns base, tip and root diameters and `valid`.
 
