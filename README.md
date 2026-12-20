@@ -84,6 +84,12 @@ printable STL, and rendered by FreeCAD.
 
 ![Planetary gearbox](examples/planetary_gearbox/images/gears.jpg)
 
+[Twisted vases](examples/twisted_vase/README.md): three fluted, twisted vases lofted and
+shelled from one formula, with a measured 2 mm wall, ready for normal or spiral vase-mode
+printing.
+
+![Twisted vases](examples/twisted_vase/images/family.jpg)
+
 ## Documentation Index
 
 | Guide | Content |

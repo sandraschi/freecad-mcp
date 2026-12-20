@@ -12,10 +12,16 @@ All notable changes to the FreeCAD MCP server and webapp.
 - **`freecad_mcp.geometry`**: `involute.py` (pure-Python involute profiles, internal-gear
   cutter, planetary layout and phasing, 14 tests) and `fc_gear.py` (FreeCAD solids: spur,
   helical, herringbone, internal gears).
+- **Twisted vase showcase** (`examples/twisted_vase/`): three fluted, twisted vases (Bloom,
+  Spire, Ripple) lofted and shelled by FreeCADCmd, checked for one valid solid, closed STL
+  meshes and a measured 2 mm wall (1.95-1.98 mm), exported as STEP, print STL and vase-mode
+  STL, with FreeCAD renders and a turntable GIF. `examples/make_gif.ps1` is now shared.
 - `freecad_model(operation="gear")`: `gear_type="herringbone"`, `helix_angle_deg`,
   `backlash_mm`; returns base, tip and root diameters and `valid`.
 
 ### Fixed
+- **Example renders could come out clipped, missing surfaces, or blank**: FreeCAD's offscreen
+  `saveImage` reuses stale near/far clipping planes; the renderers now pin them per image.
 - **`freecad_model(operation="gear")` made fake gears**: rectangular slots cut into a
   cylinder, with the pressure angle ignored and no helix for `gear_type="helical"`. It now
   builds true involute teeth and rejects impossible gears (fewer than 6 teeth, pointed
