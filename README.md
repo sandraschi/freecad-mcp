@@ -90,6 +90,12 @@ printing.
 
 ![Twisted vases](examples/twisted_vase/images/family.jpg)
 
+[Tesla valve](examples/tesla_valve/README.md): Tesla's 1920 check valve with no moving parts,
+printable sealed or with a clear lid, and a GPU flow simulation (FluidX3D) of the same
+channel showing how much harder reverse flow has to push.
+
+![Tesla valve flow](examples/tesla_valve/images/flow.png)
+
 ## Documentation Index
 
 | Guide | Content |

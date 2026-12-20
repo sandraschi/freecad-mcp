@@ -16,12 +16,18 @@ All notable changes to the FreeCAD MCP server and webapp.
   Spire, Ripple) lofted and shelled by FreeCADCmd, checked for one valid solid, closed STL
   meshes and a measured 2 mm wall (1.95-1.98 mm), exported as STEP, print STL and vase-mode
   STL, with FreeCAD renders and a turntable GIF. `examples/make_gif.ps1` is now shared.
+- **Tesla valve showcase** (`examples/tesla_valve/`): Tesla's no-moving-parts check valve as a
+  sealed print or a base with a clear lid, with hose barbs. `flow_valve.py` measures it with
+  FluidX3D on the GPU from the same centre lines as the CAD part: diodicity 1.03 at Re 38 up
+  to 1.23 at Re 279, grid-checked at 20/30/40 cells across the channel.
 - `freecad_model(operation="gear")`: `gear_type="herringbone"`, `helix_angle_deg`,
   `backlash_mm`; returns base, tip and root diameters and `valid`.
 
 ### Fixed
-- **Example renders could come out clipped, missing surfaces, or blank**: FreeCAD's offscreen
-  `saveImage` reuses stale near/far clipping planes; the renderers now pin them per image.
+- **Example renders could come out clipped, missing surfaces, or blank**: FreeCAD's navigation
+  animations (on by default) finish on a later redraw and replace the camera a script set up.
+  The renderers now switch `UseNavigationAnimations` off for the run and restore it. (An
+  earlier fix pinned the clipping planes instead; that only hid the problem in some views.)
 - **`freecad_model(operation="gear")` made fake gears**: rectangular slots cut into a
   cylinder, with the pressure angle ignored and no helix for `gear_type="helical"`. It now
   builds true involute teeth and rejects impossible gears (fewer than 6 teeth, pointed
