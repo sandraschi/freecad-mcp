@@ -54,12 +54,12 @@ flank gap on both meshes (FreeCAD 26.3).
 
 ```powershell
 & "C:\Program Files\FreeCAD 26.3\bin\FreeCAD.exe" examples\planetary_gearbox\render_gearbox.py
-& "C:\Program Files\PowerShell\7\pwsh.exe" -NoProfile -File examples\planetary_gearbox\make_gif.ps1
+& "C:\Program Files\PowerShell\7\pwsh.exe" -NoProfile -File examples\make_gif.ps1 -Example planetary_gearbox -Name gearbox
 ```
 
 `render_gearbox.py` opens the FreeCAD window, saves `hero.png`, `exploded.png`, `gears.png`
 and 72 animation frames, then quits. It turns the navigation cube off and sets a gradient
-background for the run, and restores your settings afterwards. `make_gif.ps1` needs ffmpeg.
+background for the run, and restores your settings afterwards. `examples/make_gif.ps1` needs ffmpeg.
 
 ## Printing
 
@@ -72,7 +72,15 @@ background for the run, and restores your settings afterwards. `make_gif.ps1` ne
 ## Same gears from the MCP tool
 
 ```python
-await freecad_model(operation="gear", gear_type="herringbone", num_teeth=27, module=1.5,
-                    helix_angle_deg=-30, backlash_mm=0.08, face_width_mm=16,
-                    bore_diameter_mm=3.5, output_name="planet.stl")
+await freecad_model(
+    operation="gear",
+    gear_type="herringbone",
+    num_teeth=27,
+    module=1.5,
+    helix_angle_deg=-30,
+    backlash_mm=0.08,
+    face_width_mm=16,
+    bore_diameter_mm=3.5,
+    output_name="planet.stl",
+)
 ```

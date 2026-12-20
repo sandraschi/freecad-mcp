@@ -93,24 +93,39 @@ def render(FreeCAD, FreeCADGui, V, SET):
 
     base_pl = {n: doc.getObject(n).Placement for n in look}
 
+    def save(path, w, h, background="Current"):
+        """saveImage with explicit clipping planes. Offscreen renders reuse whatever near/far
+        planes the last on-screen redraw left, which can be stale: seen as half the model cut
+        away, whole surfaces missing, or an empty image."""
+        cam = view.getCameraNode()
+        cam.nearDistance.setValue(1.0)
+        cam.farDistance.setValue(cam.focalDistance.getValue() + 4000.0)
+        view.saveImage(path, w, h, background)
+
     def camera(azimuth_deg, tilt_deg, zoom=0.8):
         rot = FreeCAD.Rotation(V(0, 0, 1), azimuth_deg).multiply(FreeCAD.Rotation(V(1, 0, 0), tilt_deg))
         view.setCameraOrientation(rot)
         view.fitAll()
-        from pivy import coin  # noqa: F401  (getCameraNode needs the SWIG wrapper loaded)
+        from pivy import coin  # getCameraNode needs the SWIG wrapper loaded
 
         cam = view.getCameraNode()  # orthographic: a smaller height frames tighter
         cam.height.setValue(cam.height.getValue() * zoom)
+        # Back the camera well away from the model along its view direction (an orthographic
+        # image does not change); save() then pins the clipping planes around it.
+        back = cam.orientation.getValue().multVec(coin.SbVec3f(0, 0, 1))
+        pos = cam.position.getValue()
+        cam.position.setValue(pos + back * 2000.0)
+        cam.focalDistance.setValue(cam.focalDistance.getValue() + 2000.0)
         # The first offscreen render after a camera change can use stale clipping planes
         # (half the model cut away): render once to a scratch file and throw it away.
         FreeCADGui.updateGui()
         scratch = os.path.join(OUT, "_warmup.png")
-        view.saveImage(scratch, 320, 240, "Current")
+        save(scratch, 320, 240, "Current")
         os.remove(scratch)
 
     def shot(name, w=1600, h=1200):
         FreeCADGui.updateGui()
-        view.saveImage(os.path.join(OUT, name), w, h, "Current")
+        save(os.path.join(OUT, name), w, h, "Current")
         log(f"wrote {name}")
 
     def pose(sun_angle):
@@ -159,7 +174,7 @@ def render(FreeCAD, FreeCADGui, V, SET):
     for k in range(72):
         pose(2 * math.pi * k / 72)
         FreeCADGui.updateGui()
-        view.saveImage(os.path.join(frames, f"f{k:03d}.png"), 720, 720, "Current")
+        save(os.path.join(frames, f"f{k:03d}.png"), 720, 720, "Current")
     log("wrote 72 frames")
     FreeCAD.closeDocument(doc.Name)
 
