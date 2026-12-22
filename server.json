@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.sandraschi/freecad-mcp",
   "description": "FreeCAD 3D CAD automation: headless documents and export, plus CFD via FluidX3D/OpenFOAM",
-  "version": "0.6.0",
+  "version": "0.6.2",
   "repository": {
     "url": "https://github.com/sandraschi/freecad-mcp",
     "source": "github"
@@ -10,8 +10,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/sandraschi/freecad-mcp/releases/download/v0.6.0/freecad-mcp-v0.6.0.mcpb",
-      "fileSha256": "17559f44dcbfc976eb9c9d9f9f222954b5b479a872f2a3c4dc23301c8ac6e501",
+      "identifier": "https://github.com/sandraschi/freecad-mcp/releases/download/v0.6.2/freecad-mcp-0.6.2.mcpb",
+      "fileSha256": "4bf7cdec09d6dd14688776f9b03fb19e8ec7c056cbd843aff407fe703834837c",
       "transport": {
         "type": "stdio"
       }
