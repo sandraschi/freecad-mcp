@@ -3,7 +3,7 @@
   "install_dir": "%LOCALAPPDATA%\\FreeCAD MCP",
   "operator_exe": "freecad-mcp-native.exe",
   "backend_process_names": ["freecad-mcp-operator", "freecad-mcp-backend"],
-  "backend_port": 11249,
+  "backend_port": 11302,
   "health_path": "/api/v1/health",
   "diagnostics_path": "/api/v1/diagnostics",
   "feature_smoke_path": "/api/v1/status",

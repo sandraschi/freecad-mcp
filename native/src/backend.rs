@@ -16,7 +16,7 @@ pub struct BackendProcess(pub Mutex<Option<Child>>);
 const BACKEND_NAME: &str = "freecad-mcp-backend.exe";
 // Operator port: dedicated to the installed app so it can run side-by-side with
 // the dev stack (10944). Claimed via fleet-gate/claim_ports.py as freecad-mcp-native.
-const BACKEND_PORT: u16 = 11249;
+const BACKEND_PORT: u16 = 11302;
 const BACKEND_TAG: &str = "freecad-mcp-backend-x86_64-pc-windows-msvc.exe";
 const ENV_PORT: &str = "MCP_PORT";
 const ENV_HOST: &str = "MCP_HOST";

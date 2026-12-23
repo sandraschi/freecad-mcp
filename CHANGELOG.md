@@ -4,6 +4,11 @@ All notable changes to the FreeCAD MCP server and webapp.
 
 ## [Unreleased]
 
+### Changed
+- The installed app's backend port is now 11302 (was 11249, which the fleet registry reserves for
+  pinokio-mcp). Registered as `freecad-mcp-native`. Installed copies keep 11249 until a new
+  installer is built.
+
 ### Added
 - **`freecad_model(operation="import_dxf")`**: extrudes the closed outline in a DXF (a PCB outline, for
   example) to a STEP, STL or FCStd solid; inner contours become holes. `model_info`, `inspect` and

@@ -94,7 +94,7 @@ Class A repo (webapp + native): every published release must carry both
 1. Align the version in `pyproject.toml`, `mcpb/manifest.json`,
    `native/tauri.conf.json`, `native/package.json` and `glama.json`.
 2. `just build-native` - sidecar (PyInstaller) then Tauri NSIS. The build bakes
-   `VITE_API_BASE=http://127.0.0.1:11249` and the Rust operator port is 11249,
+   `VITE_API_BASE=http://127.0.0.1:11302` and the Rust operator port is 11302,
    so the installed app never fights the dev stack on 10944.
 3. `just mcpb-pack` - import isolation, AST, pollution and launch checks.
 4. `just cua-nsis-test` - installs the real installer, walks the UI, verifies the
