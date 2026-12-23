@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
 	"files": { "includes": ["webapp/src/**"] },
 	"css": {
 		"linter": {
@@ -9,7 +9,7 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"recommended": true,
+			"preset": "recommended",
 			"style": { "useTemplate": "off" },
 			"suspicious": { "noExplicitAny": "off", "noArrayIndexKey": "off" },
 			"correctness": {
