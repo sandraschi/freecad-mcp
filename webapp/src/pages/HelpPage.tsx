@@ -344,7 +344,11 @@ function Tools() {
 						tag: "MUTATE",
 						desc: "Convert STEP/STP assembly → STL mesh. Uses TCP bridge for AP214.",
 					},
-					{ name: "model_info", tag: "READ", desc: "Object count, solids, volume, bounding box. Works on STEP, STL + DXF outlines." },
+					{
+						name: "model_info",
+						tag: "READ",
+						desc: "Object count, solids, volume, bounding box. Works on STEP, STL + DXF outlines.",
+					},
 					{ name: "create_shape", tag: "MUTATE", desc: "Box, cylinder, sphere, cone → STL. All dimensions in mm." },
 					{ name: "freecad_gui", tag: "MUTATE", desc: "Launch FreeCAD desktop app, optionally opening a file." },
 				].map((t) => (
