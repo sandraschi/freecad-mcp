@@ -326,7 +326,7 @@ export default function DepotPage() {
 						<div className="flex gap-3 justify-center mt-4">
 							<label className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
 								<Upload size={14} /> Upload
-								<input type="file" accept=".step,.stp,.stl,.ifc,.fcstd" className="hidden" onChange={handleUpload} />
+								<input type="file" accept=".step,.stp,.stl,.ifc,.fcstd,.dxf" className="hidden" onChange={handleUpload} />
 							</label>
 							<button
 								onClick={() => setShowCreate(true)}

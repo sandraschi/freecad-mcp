@@ -19,12 +19,12 @@ annotations; this page is the short map.
 | `freecad_status` | FreeCAD install/version probe and bridge mode |
 | `freecad_bridge` | Start/stop the in-FreeCAD TCP bridge (port 11968) |
 | `freecad_gui` | Launch the desktop app, optionally opening a file |
-| `freecad_model` | Portmanteau: `create_primitive`, `gear`, `fastener`, `inspect`, `clash_check`, `techdraw`, `sketch`, `assembly`, `inspect_assembly`, `generative`, `heuristic_fillet`, `fuse`, `cut`, `common`, `mirror`, `extrude`, `fillet`, `transform`, `export`, `toy_car` |
+| `freecad_model` | Portmanteau: `create_primitive`, `gear`, `fastener`, `import_dxf`, `inspect`, `clash_check`, `techdraw`, `sketch`, `assembly`, `inspect_assembly`, `generative`, `heuristic_fillet`, `fuse`, `cut`, `common`, `mirror`, `extrude`, `fillet`, `transform`, `export`, `toy_car` |
 | `freecad_design_loop` | Sampling-assisted iterative design |
 | `cad_sampling` | Host-LLM reasoning about a CAD/FEM/CFD/BIM goal via MCP sampling |
 | `create_shape` | Primitive to STL shortcut |
 | `step_to_stl` | STEP/STP assembly to STL |
-| `model_info` | Object count, solids, volume, bounding box |
+| `model_info` | Object count, solids, volume, bounding box (STEP, STL); contours, area, bounds (DXF) |
 | `mesh_to_solid` | Mesh repair / conversion |
 | `slice_stl` / `slicer_status` | PrusaSlicer G-code |
 

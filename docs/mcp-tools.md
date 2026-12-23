@@ -9,7 +9,7 @@ All **60** tools registered via `@mcp.tool()` in `src/freecad_mcp/server.py`, `s
 | `freecad_status` | READ_ONLY | FreeCAD availability + version check |
 | `freecad_model` | MUTATING | Portmanteau tool for 2D TechDraw blueprints, 2D sketch constraint extrusion, multi-part STEP assemblies, generative weight reduction, heuristic filleting, and STEP assembly introspection |
 | `step_to_stl` | MUTATING | Convert STEP/STP → STL mesh |
-| `model_info` | READ_ONLY | Object count, solids, volume, bounding box |
+| `model_info` | READ_ONLY | Object count, solids, volume, bounding box (STEP, STL); contours, area, bounds (DXF) |
 | `create_shape` | MUTATING | Box, cylinder, sphere, cone → STL |
 | `slicer_status` | READ_ONLY | PrusaSlicer availability + version |
 | `slice_stl` | MUTATING | Slice STL → G-code for 3D printing |
@@ -100,6 +100,16 @@ await model_info(file_name="raspbot_v2_step.STEP")
 # STL mesh
 await model_info(file_name="boomy.stl")
 # {"success": true, "data": {"type": "mesh", "vertices": 123456, "facets": 41152, "bbox": {...}}}
+
+# DXF outline
+await model_info(file_name="PCB1.outline.dxf")
+# {"success": true, "data": {"success": true, "data": {"type": "profile", "closed_contours": 1, "area_mm2": 894.514, "bounds_mm": {...}}}}
+```
+
+To turn the outline into a solid (inner contours become holes):
+
+```python
+await freecad_model(operation="import_dxf", file_name="PCB1.outline.dxf", extrude_height_mm=1.6, output_name="PCB1.step")
 ```
 
 ---
