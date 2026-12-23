@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from freecad_mcp.dxf_ops import DXF_PROFILE
+
 _BLOCKED_SCRIPT_PATTERNS = (
     r"\bimport\b",
     r"\b__\w+__\b",
@@ -413,14 +415,41 @@ def script_inspect_geometry(
 ) -> str:
     """Generate script for inspecting geometry mass properties and bounds."""
     return f"""
+# FreeCADCmd drops buffered stdout on SystemExit, so every early exit flushes its JSON line.
 import FreeCAD, Part, json, os
-
+{DXF_PROFILE}
 doc = FreeCAD.newDocument({json.dumps(document_label)})
 file_path = r"{file_name}"
+ext = os.path.splitext(file_path)[1].lower()
 
-if file_path.endswith(".step") or file_path.endswith(".stp"):
+if ext in (".step", ".stp"):
     Part.insert(file_path, doc.Name)
-elif file_path.endswith(".stl"):
+elif ext == ".dxf":
+    wires, closed, face = load_dxf_profile(file_path, doc)
+    if not wires:
+        print(json.dumps({{"success": False, "error": "No geometry found in the DXF"}}), flush=True)
+        raise SystemExit(0)
+    bbox = Part.makeCompound(wires).BoundBox
+    payload = {{
+        "file_name": file_path,
+        "type": "profile",
+        "closed_contours": len(closed),
+        "open_contours": len(wires) - len(closed),
+        "edges": sum(len(w.Edges) for w in wires),
+        "area_mm2": round(float(face.Area), 3) if face else None,
+        "bounds_mm": {{
+            "dx": round(bbox.XLength, 3),
+            "dy": round(bbox.YLength, 3),
+            "xmin": round(bbox.XMin, 3),
+            "xmax": round(bbox.XMax, 3),
+            "ymin": round(bbox.YMin, 3),
+            "ymax": round(bbox.YMax, 3),
+        }},
+    }}
+    print(json.dumps({{"success": True, "data": payload}}), flush=True)
+    FreeCAD.closeDocument(doc.Name)
+    raise SystemExit(0)
+elif ext == ".stl":
     import Mesh
     mesh = Mesh.Mesh(file_path)
     obj = doc.addObject("Mesh::Feature", "MeshObj")
@@ -446,13 +475,13 @@ elif file_path.endswith(".stl"):
         "volume_approx_mm3": round(mesh.Volume, 3) if hasattr(mesh, "Volume") else None,
         "area_approx_mm2": round(mesh.Area, 3) if hasattr(mesh, "Area") else None,
     }}
-    print(json.dumps({{"success": True, "data": payload}}))
+    print(json.dumps({{"success": True, "data": payload}}), flush=True)
     FreeCAD.closeDocument(doc.Name)
     raise SystemExit(0)
 
 obj = doc.Objects[0] if doc.Objects else None
 if not obj or not hasattr(obj, "Shape"):
-    print(json.dumps({{"success": False, "error": "No valid shape found in file"}}))
+    print(json.dumps({{"success": False, "error": "No valid shape found in file"}}), flush=True)
     FreeCAD.closeDocument(doc.Name)
     raise SystemExit(0)
 
@@ -479,7 +508,7 @@ payload = {{
     }},
     "faces": len(shape.Faces),
     "edges": len(shape.Edges),
-    "vertices": len(shape.Vertices),
+    "vertices": len(shape.Vertexes),
     "is_valid": shape.isValid(),
     "is_closed": shape.isClosed(),
 }}
@@ -503,7 +532,7 @@ Part.insert(r"{file_name_1}", doc.Name)
 Part.insert(r"{file_name_2}", doc.Name)
 
 if len(doc.Objects) < 2:
-    print(json.dumps({{"success": False, "error": "Failed to load both shapes for clash check"}}))
+    print(json.dumps({{"success": False, "error": "Failed to load both shapes for clash check"}}), flush=True)
     FreeCAD.closeDocument(doc.Name)
     raise SystemExit(0)
 
@@ -542,7 +571,7 @@ doc = FreeCAD.newDocument({json.dumps(document_label)})
 Part.insert(r"{file_name}", doc.Name)
 
 if not doc.Objects:
-    print(json.dumps({{"success": False, "error": "No objects loaded for TechDraw"}}))
+    print(json.dumps({{"success": False, "error": "No objects loaded for TechDraw"}}), flush=True)
     FreeCAD.closeDocument(doc.Name)
     raise SystemExit(0)
 
@@ -772,7 +801,7 @@ doc = FreeCAD.newDocument({json.dumps(document_label)})
 Part.insert(r"{file_name}", doc.Name)
 
 if not doc.Objects:
-    print(json.dumps({{"success": False, "error": "No valid geometry loaded for generative optimization"}}))
+    print(json.dumps({{"success": False, "error": "No valid geometry loaded for generative optimization"}}), flush=True)
     FreeCAD.closeDocument(doc.Name)
     raise SystemExit(0)
 
@@ -838,7 +867,7 @@ doc = FreeCAD.newDocument({json.dumps(document_label)})
 Part.insert(r"{file_name}", doc.Name)
 
 if not doc.Objects:
-    print(json.dumps({{"success": False, "error": "No valid geometry loaded for filleting"}}))
+    print(json.dumps({{"success": False, "error": "No valid geometry loaded for filleting"}}), flush=True)
     FreeCAD.closeDocument(doc.Name)
     raise SystemExit(0)
 

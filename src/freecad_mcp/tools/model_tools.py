@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from freecad_mcp.dxf_ops import script_import_dxf
 from freecad_mcp.model_ops import (
     script_boolean,
     script_clash_check,
@@ -43,6 +44,7 @@ def register_model_tools(
     run_freecad,
     output_dir: str,
     build_result,
+    find_input,
     marketplace_search=None,
     marketplace_download=None,
 ):
@@ -58,7 +60,7 @@ def register_model_tools(
             str,
             Field(
                 description=(
-                    "Operation: create_primitive, gear, fastener, inspect, clash_check, fuse, cut, common, mirror, extrude, "
+                    "Operation: create_primitive, gear, fastener, import_dxf, inspect, clash_check, fuse, cut, common, mirror, extrude, "
                     "fillet, transform, export, toy_car"
                 ),
             ),
@@ -126,7 +128,9 @@ def register_model_tools(
         fastener_type: Annotated[str, Field(description="Fastener type: bolt, nut, washer.")] = "bolt",
         size: Annotated[str, Field(description="Fastener size: M3, M4, M5, M6, M8, M10, M12.")] = "M6",
         length_mm: Annotated[float, Field(description="Fastener length mm.", ge=1.0)] = 20.0,
-        file_name: Annotated[str, Field(description="Input file name for inspect, clash_check, techdraw, etc.")] = "",
+        file_name: Annotated[
+            str, Field(description="Input file for import_dxf, inspect, clash_check, techdraw, etc.")
+        ] = "",
         file_name_2: Annotated[str, Field(description="Second file name for clash_check.")] = "",
         components: Annotated[
             list[dict] | None,
@@ -138,7 +142,9 @@ def register_model_tools(
         width_mm: Annotated[float, Field(description="Sketch width mm.", ge=1.0)] = 60.0,
         height_mm: Annotated[float, Field(description="Sketch height mm.", ge=1.0)] = 40.0,
         hole_diameter_mm: Annotated[float, Field(description="Sketch hole diameter mm.", ge=0.0)] = 12.0,
-        extrude_height_mm: Annotated[float, Field(description="Sketch extrude height mm.", ge=0.1)] = 15.0,
+        extrude_height_mm: Annotated[
+            float, Field(description="Extrude height mm for sketch; board thickness for import_dxf.", ge=0.1)
+        ] = 15.0,
         target_reduction_pct: Annotated[
             float, Field(description="Generative weight reduction target %.", ge=5.0, le=75.0)
         ] = 35.0,
@@ -151,8 +157,13 @@ def register_model_tools(
         """Parametric FreeCAD modeling for agentic CAD workflows.
 
         Supports Hands-In (live GUI bridge) and Hands-Off (FreeCADCmd subprocess).
-        Operations: create_primitive, gear, fastener, inspect, clash_check, techdraw, sketch,
+        Operations: create_primitive, gear, fastener, import_dxf, inspect, clash_check, techdraw, sketch,
         assembly, generative, heuristic_fillet, inspect_assembly, fuse, cut, common, mirror, extrude, fillet, transform, export, toy_car.
+
+        import_dxf extrudes the closed outline in a DXF (file_name) by extrude_height_mm; inner
+        contours become holes. output_name may end in .step (default), .stl or .fcstd.
+        inspect measures a STEP, STL or DXF file. Both find file_name in uploads, output or the
+        depot, or take an absolute path, and always run Hands-Off.
 
         ## Return Format
         {"success": bool, "operation": str, "effective_mode": "hands_in"|"hands_off",
@@ -167,7 +178,9 @@ def register_model_tools(
         await freecad_model(operation="gear", gear_type="herringbone", num_teeth=24, module=1.5,
                             helix_angle_deg=30, backlash_mm=0.08, output_name="gear24.stl")
         await freecad_model(operation="toy_car", output_name="toy_car.stl")
-        await freecad_model(operation="inspect", document="MCP_Model")
+        await freecad_model(operation="import_dxf", file_name="PCB1.outline.dxf",
+                            extrude_height_mm=1.6, output_name="PCB1.step")
+        await freecad_model(operation="inspect", file_name="PCB1.step")
         """
         op = operation.strip().lower()
         mode = resolve_execution_mode(state, execution_mode or None)
@@ -264,11 +277,45 @@ def register_model_tools(
             res["operation"] = op
             return res
 
+        if op == "import_dxf":
+            source = find_input(file_name)
+            if source is None or not source.lower().endswith(".dxf"):
+                error = f"DXF file not found: {file_name}" if source is None else f"Not a .dxf file: {file_name}"
+                return {"success": False, "error": error, "operation": op, "effective_mode": "hands_off"}
+            out_name = output_name or os.path.splitext(os.path.basename(source))[0] + ".step"
+            if not out_name.lower().endswith((".step", ".stp", ".stl", ".fcstd")):
+                return {
+                    "success": False,
+                    "error": f"Unsupported output: {out_name}. Use .step, .stl or .fcstd.",
+                    "operation": op,
+                    "effective_mode": "hands_off",
+                }
+            script = script_import_dxf(
+                file_name=source,
+                thickness_mm=extrude_height_mm,
+                export_path=os.path.join(output_dir, out_name),
+                label=label,
+                document_label=document_label,
+            )
+            res = await _run_script(script)
+            if res.get("success"):
+                res["output"] = out_name
+            res["effective_mode"] = "hands_off"
+            res["operation"] = op
+            return res
+
         if op == "inspect":
-            target = file_name or output_name
+            target = find_input(file_name or output_name)
+            if target is None:
+                return {
+                    "success": False,
+                    "error": f"File not found: {file_name or output_name}",
+                    "operation": op,
+                    "effective_mode": "hands_off",
+                }
             script = script_inspect_geometry(file_name=target, document_label=document_label or "InspectDoc")
             res = await _run_script(script)
-            res["effective_mode"] = mode
+            res["effective_mode"] = "hands_off"
             res["operation"] = op
             return res
 

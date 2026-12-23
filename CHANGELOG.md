@@ -5,6 +5,9 @@ All notable changes to the FreeCAD MCP server and webapp.
 ## [Unreleased]
 
 ### Added
+- **`freecad_model(operation="import_dxf")`**: extrudes the closed outline in a DXF (a PCB outline, for
+  example) to a STEP, STL or FCStd solid; inner contours become holes. `model_info`, `inspect` and
+  `POST /api/v1/upload` accept `.dxf` too.
 - **Planetary gearbox showcase** (`examples/planetary_gearbox/`): 5:1 herringbone involute
   set (18/27/72, module 1.5, 3 planets), housing, base and carrier, built by FreeCADCmd with
   an interference check (0.0 mm3 overlap at three carrier positions, 0.066 mm flank gap),
@@ -35,6 +38,11 @@ All notable changes to the FreeCAD MCP server and webapp.
   `backlash_mm`; returns base, tip and root diameters and `valid`.
 
 ### Fixed
+- **`freecad_model(operation="inspect")`** failed on every STEP file (`Shape.Vertices`, FreeCAD calls it
+  `Vertexes`) and returned success with no data for STL and unreadable files: FreeCADCmd drops buffered
+  output when a script exits early. The same lost error is fixed in clash_check, techdraw, generative
+  and heuristic_fillet, and a failure reported by a script is no longer returned as success.
+- `inspect` and `model_info` find files in uploads, output and the depot, not only uploads.
 - **FluidX3D compile wrote into the user's FluidX3D clone**: every velocity-inlet build (g++
   and MSVC) copied `setup.cpp`/`defines.hpp` into the clone, leaving it dirty, and staging a
   prebuilt binary did the same for no effect. Builds now use an export of the clone's committed

@@ -36,6 +36,7 @@ from fastmcp.server import create_proxy
 from prefab_ui.app import PrefabApp
 from pydantic import BaseModel, Field
 
+from freecad_mcp.model_ops import script_inspect_geometry
 from freecad_mcp.tools import (
     register_bim_tools,
     register_bridge_tools,
@@ -454,6 +455,17 @@ if _bridge_urls:
 _FREECAD_SCRIPT_ERROR = re.compile(r"Exception while processing file:[^\[]*\[(?P<msg>.*?)\]\s*$", re.S | re.M)
 
 
+def _find_input(file_name: str) -> str | None:
+    """Return the path of an input file: absolute, or by name in uploads, output or the depot."""
+    if not file_name:
+        return None
+    for folder in (UPLOAD_DIR, OUTPUT_DIR, DEPOT_DIR):
+        path = os.path.join(folder, file_name)  # an absolute file_name wins over folder
+        if os.path.isfile(path):
+            return path
+    return None
+
+
 def _freecad_script_error(out: str, err: str) -> str | None:
     """Return FreeCADCmd's script exception message, or None when the script did not raise."""
     for text in (err, out):
@@ -482,6 +494,10 @@ def _build_result(script_type: str, out: str, err: str, code: int, extra: dict |
             break
         except (json.JSONDecodeError, ValueError):
             continue
+    data = result.get("data")
+    if isinstance(data, dict) and data.get("success") is False:
+        result["success"] = False
+        result.setdefault("error", data.get("error", "FreeCAD script reported a failure"))
     if err:
         result["stderr"] = err.strip()
     if out:
@@ -664,12 +680,15 @@ async def step_to_stl(
 
 @mcp.tool(annotations=_README_ONLY)
 async def model_info(
-    file_name: Annotated[str, Field(description="STEP, STP, or STL filename in the uploads directory.")],
+    file_name: Annotated[
+        str, Field(description="STEP, STL or DXF filename in the uploads, output or depot directory.")
+    ],
 ) -> dict:
     """
     Read a CAD file and return metadata: object count, solid count, bounding box, volume.
 
-    Supports STEP assemblies (object list) and STL meshes (vertex/facet count).
+    Supports STEP assemblies (object list), STL meshes (vertex/facet count) and DXF outlines
+    (contours, enclosed area, bounds).
 
     ## Return Format
     {"success": bool, "data": {"objects": [...], "total": int} | {"type": str, "vertices": int, "facets": int}}
@@ -678,18 +697,18 @@ async def model_info(
     await model_info(file_name="raspbot_v2_step.STEP")
     await model_info(file_name="boomy.stl")
     """
-    path = os.path.join(UPLOAD_DIR, file_name)
-    if not os.path.isfile(path):
+    path = _find_input(file_name)
+    if path is None:
         return {"success": False, "error": f"File {file_name} not found."}
+    ext = Path(file_name).suffix.lower()
 
-    if _state.get("bridge_mode") == "tcp":
+    if _state.get("bridge_mode") == "tcp" and ext != ".dxf":  # the bridge cannot open DXF
         resp = await _bridge_send("model_info", {"path": path}, timeout=120)
         if resp.get("success"):
             return {"success": True, "type": "model_info", "data": resp.get("data")}
         # fall through to subprocess on failure
         logger.warning("Bridge model_info failed, trying subprocess: %s", resp.get("error"))
 
-    ext = Path(file_name).suffix.lower()
     if ext in (".step", ".stp"):
         # FreeCAD.openDocument reads only .FCStd ("Invalid project file" on STEP):
         # import the STEP into a new document instead.
@@ -722,8 +741,10 @@ mesh = Mesh.Mesh(r"{path}")
 bb = mesh.BoundBox
 print(json.dumps({{"type": "mesh", "vertices": len(mesh.Points), "facets": mesh.CountFacets, "bbox": {{"xmin": bb.XMin, "ymin": bb.YMin, "zmin": bb.ZMin, "xmax": bb.XMax, "ymax": bb.YMax, "zmax": bb.ZMax}}}}))
 """
+    elif ext == ".dxf":
+        script = script_inspect_geometry(file_name=path)
     else:
-        return {"success": False, "error": f"Unsupported format: {ext}. Use .step, .stp, or .stl."}
+        return {"success": False, "error": f"Unsupported format: {ext}. Use .step, .stp, .stl, or .dxf."}
 
     out, err, code = await _run_freecad(script, timeout=120)
     return _build_result("model_info", out, err, code)
@@ -1328,8 +1349,8 @@ async def upload_file(file: UploadFile):
     if not file.filename:
         raise HTTPException(400, "No filename")
     ext = Path(file.filename).suffix.lower()
-    if ext not in (".step", ".stp", ".stl", ".ifc", ".fcstd"):
-        raise HTTPException(400, f"Unsupported format: {ext}. Use .step, .stp, .stl, .ifc, or .fcstd.")
+    if ext not in (".step", ".stp", ".stl", ".ifc", ".fcstd", ".dxf"):
+        raise HTTPException(400, f"Unsupported format: {ext}. Use .step, .stp, .stl, .ifc, .fcstd, or .dxf.")
     dest = os.path.join(UPLOAD_DIR, file.filename)
     content = await file.read()
     with open(dest, "wb") as f:
@@ -1976,6 +1997,7 @@ _model_tools = register_model_tools(
     run_freecad=_run_freecad,
     output_dir=OUTPUT_DIR,
     build_result=_build_result,
+    find_input=_find_input,
     marketplace_search=_marketplace_search,
     marketplace_download=_marketplace_download,
 )
