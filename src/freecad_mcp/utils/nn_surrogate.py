@@ -5,6 +5,7 @@ Trains a small MLP on parametric sweep results to predict forces
 from input parameters. Optional - requires PyTorch.
 """
 
+import importlib.util
 import json
 import logging
 import os
@@ -12,42 +13,29 @@ from pathlib import Path
 
 logger = logging.getLogger("freecad-mcp.nn_surrogate")
 
-try:
-    import numpy as np  # noqa: F401
-
-    HAS_NP = True
-except ImportError:
-    HAS_NP = False
-
-try:
-    import torch
-    import torch.nn as nn
-    import torch.optim as optim
-
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
-
 MODEL_DIR = Path.home() / ".cache" / "freecad-mcp" / "surrogates"
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
 
-class ForceMLP(nn.Module):
-    """Simple 3-layer MLP for params → forces prediction."""
+def _make_mlp(input_dim: int = 4, hidden: int = 64):
+    """Simple 3-layer MLP for params -> forces prediction. Torch is optional, so it is imported here."""
+    import torch.nn as nn  # pyright: ignore[reportMissingImports]
 
-    def __init__(self, input_dim: int = 4, hidden: int = 64):
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(input_dim, hidden),
-            nn.ReLU(),
-            nn.Linear(hidden, hidden // 2),
-            nn.ReLU(),
-            nn.Linear(hidden // 2, 3),  # Fx, Fy, Fz
-        )
+    class ForceMLP(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.net = nn.Sequential(
+                nn.Linear(input_dim, hidden),
+                nn.ReLU(),
+                nn.Linear(hidden, hidden // 2),
+                nn.ReLU(),
+                nn.Linear(hidden // 2, 3),  # Fx, Fy, Fz
+            )
 
-    def forward(self, x):
-        return self.net(x)
+        def forward(self, x):
+            return self.net(x)
+
+    return ForceMLP()
 
 
 def _parse_sweep_results(sweep_dir: str, param_key: str) -> list[dict]:
@@ -114,9 +102,13 @@ def train_surrogate(
 
     Returns: dict with success, loss_history, model_path
     """
-    if not HAS_TORCH:
+    try:
+        import torch  # pyright: ignore[reportMissingImports]
+        import torch.nn as nn  # pyright: ignore[reportMissingImports]
+        import torch.optim as optim  # pyright: ignore[reportMissingImports]
+    except ImportError:
         return {"success": False, "error": "PyTorch not installed. Run: uv pip install torch"}
-    if not HAS_NP:
+    if importlib.util.find_spec("numpy") is None:
         return {"success": False, "error": "NumPy not installed. Run: uv pip install numpy"}
     if len(sweep_cases) < 3:
         return {"success": False, "error": f"Need at least 3 samples, got {len(sweep_cases)}"}
@@ -131,7 +123,7 @@ def train_surrogate(
     xs_norm = (xs - x_mean) / x_std
     ys_norm = (ys - y_mean) / y_std
 
-    model = ForceMLP(input_dim=1, hidden=hidden_dim)
+    model = _make_mlp(input_dim=1, hidden=hidden_dim)
     optimizer = optim.Adam(model.parameters(), lr=lr)
     criterion = nn.MSELoss()
 
@@ -178,14 +170,16 @@ def predict(model_name: str, param_value: float) -> dict:
 
     Returns: dict with success, Fx, Fy, Fz
     """
-    if not HAS_TORCH:
+    try:
+        import torch  # pyright: ignore[reportMissingImports]
+    except ImportError:
         return {"success": False, "error": "PyTorch not installed"}
     model_path = MODEL_DIR / f"{model_name}.pt"
     if not model_path.exists():
         return {"success": False, "error": f"Model '{model_name}' not found at {model_path}"}
 
     checkpoint = torch.load(model_path, map_location="cpu")
-    model = ForceMLP(input_dim=1, hidden=checkpoint["hidden_dim"])
+    model = _make_mlp(input_dim=1, hidden=checkpoint["hidden_dim"])
     model.load_state_dict(checkpoint["model_state"])
     model.eval()
 
@@ -210,6 +204,8 @@ def list_models() -> list[dict]:
     models = []
     for f in MODEL_DIR.glob("*.pt"):
         try:
+            import torch  # pyright: ignore[reportMissingImports]
+
             ckpt = torch.load(f, map_location="cpu")
             models.append(
                 {

@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageDraw
+    import PIL  # noqa: F401
 
     HAS_PIL = True
 except ImportError:
@@ -227,8 +227,11 @@ def render_slice_png(
 
     Uses turbo-like colormap: blue → cyan → green → yellow → red.
     """
-    if not HAS_PIL:
-        raise ImportError("Pillow required for PNG rendering")
+    # Imported here, not at module level: render_video may install Pillow after this module loads.
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError as e:
+        raise ImportError("Pillow required for PNG rendering") from e
 
     nx, ny, nz = data["dims"]
     vel_mag = data["velocity_magnitude"]

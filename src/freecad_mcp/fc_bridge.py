@@ -7,6 +7,8 @@ Started automatically by the freecad-mcp server via:
   FreeCAD.exe fc_bridge.py
 """
 # ruff: noqa: I001 - FreeCAD 26.3 requires FreeCAD imports before stdlib (#34841).
+# FreeCAD's modules exist only inside FreeCAD; Arch/Draft use is guarded by _BIM_READY in the handler.
+# pyright: reportMissingImports=false, reportPossiblyUnboundVariable=false
 
 # FreeCAD 26.3: import FreeCAD before stdlib or FreeCADInit cleanup may break this script (#34841).
 import FreeCAD
@@ -237,6 +239,9 @@ class BridgeHandler(socketserver.StreamRequestHandler):
             result = {"id": req_id, "success": True}
 
             try:
+                if method.startswith("bim_") and not _BIM_READY:
+                    raise RuntimeError("BIM tools need FreeCAD's Arch and Draft modules, which failed to import")
+
                 if method == "ping":
                     result["data"] = "pong"
 

@@ -999,7 +999,7 @@ async def freecad_gui(
 
 async def _sampling_tool(
     goal: Annotated[str, Field(description="The CAD/engineering question or operation to reason about.")],
-    ctx: Context = None,
+    ctx: Context | None = None,
 ) -> dict:
     """
     Use the host LLM (via MCP sampling) to reason about a CAD, FEM, CFD, or BIM problem.
@@ -1018,10 +1018,10 @@ async def _sampling_tool(
         try:
             result = await ctx.sample(
                 system_prompt="You are a CAD, FEA, CFD, and manufacturing engineering expert. Answer concisely and technically.",
-                messages=[{"role": "user", "content": goal}],
+                messages=goal,
                 max_tokens=2000,
             )
-            return {"success": True, "response": result, "sampling_used": True}
+            return {"success": True, "response": result.text or "", "sampling_used": True}
         except Exception as e:
             logger.warning("Sampling failed: %s", e)
 
@@ -1038,7 +1038,7 @@ async def freecad_design_loop(
         str, Field(description="Engineering design goal, e.g. 'design a lightweight bracket for 500N load'")
     ],
     max_iterations: Annotated[int, Field(default=5, description="Max design iterations.", ge=1, le=20)] = 5,
-    ctx: Context = None,
+    ctx: Context | None = None,
 ) -> dict:
     """
     Autonomous engineering design loop - CAD to simulate to analyze to refine.
@@ -1098,14 +1098,15 @@ Strategy:
 
             result = await ctx.sample(
                 system_prompt=system_prompt,
-                messages=[{"role": "user", "content": msg}],
+                messages=msg,
                 max_tokens=4000,
             )
 
-            log.append(f"LLM: {result[:500]}...")
+            reply = result.text or ""
+            log.append(f"LLM: {reply[:500]}...")
 
-            if "DESIGN_COMPLETE" in result:
-                final = result.split("DESIGN_COMPLETE:")[-1].strip()
+            if "DESIGN_COMPLETE" in reply:
+                final = reply.split("DESIGN_COMPLETE:")[-1].strip()
                 log.append(f"Design converged: {final}")
                 return {
                     "success": True,
@@ -1115,7 +1116,7 @@ Strategy:
                     "sampling_used": True,
                 }
 
-            current_design = result[:300]
+            current_design = reply[:300]
 
         return {
             "success": True,
@@ -1840,7 +1841,7 @@ async def _marketplace_search(source: str, query: str, category: str = "", limit
                     },
                 )
                 data = _safe_json(r)
-                if not data:
+                if not isinstance(data, dict) or not data:
                     return {
                         "success": False,
                         "source": source,
@@ -1878,7 +1879,7 @@ async def _marketplace_search(source: str, query: str, category: str = "", limit
                     params["category"] = category
                 r = await client.get(f"{_GRABCAD_API}/search", headers=_HEADERS, params=params)
                 data = _safe_json(r)
-                if not data:
+                if not isinstance(data, dict) or not data:
                     return {
                         "success": False,
                         "source": source,
@@ -1918,7 +1919,7 @@ async def _marketplace_search(source: str, query: str, category: str = "", limit
                     params["category"] = category
                 r = await client.get(f"https://api.thingiverse.com/search/{query}", headers=headers, params=params)
                 data = _safe_json(r)
-                if not data:
+                if not isinstance(data, dict) or not data:
                     return {
                         "success": False,
                         "source": source,
@@ -2125,7 +2126,7 @@ async def show_marketplace_card(
     source_labels = {"printables": "Printables", "thingiverse": "Thingiverse", "grabcad": "GrabCAD"}
 
     if not data.get("success"):
-        with Column(gap=3, css_class="p-4") as view:
+        with Column(gap=3, cssClass="p-4") as view:
             Heading("Marketplace Search Error")
             Muted(data.get("error", "Unknown error"))
         return PrefabApp(view=view, title="Marketplace Error")
@@ -2133,28 +2134,28 @@ async def show_marketplace_card(
     items = data.get("results", [])[:6]
     total = data.get("total", 0)
 
-    with Column(gap=3, css_class="p-4") as view:
+    with Column(gap=3, cssClass="p-4") as view:
         Heading(f"🔍 {source_labels.get(source, source)} - {query}")
         Muted(f"{total:,} result{'s' if total != 1 else ''}" + (f" in {category}" if category else ""))
         Separator()
         for item in items:
-            with Card(css_class="overflow-hidden"):
-                with Row(gap=3, css_class="items-start"):
+            with Card(cssClass="overflow-hidden"):
+                with Row(gap=3, cssClass="items-start"):
                     if item.get("image_url"):
-                        Image(src=item["image_url"], css_class="w-20 h-20 rounded-lg object-cover shrink-0")
-                    with Column(gap=1, css_class="flex-1 min-w-0"):
+                        Image(src=item["image_url"], cssClass="w-20 h-20 rounded-lg object-cover shrink-0")
+                    with Column(gap=1, cssClass="flex-1 min-w-0"):
                         Heading(item.get("title", ""), level=4)
                         Muted(f"by {item.get('author', 'unknown')}")
                         with Row(gap=3):
-                            Text(f"⬇ {item['downloads']:,}" if item.get("downloads") else "", css_class="text-xs")
-                            Text(f"⭐ {item['likes']:,}" if item.get("likes") else "", css_class="text-xs")
+                            Text(f"⬇ {item['downloads']:,}" if item.get("downloads") else "", cssClass="text-xs")
+                            Text(f"⭐ {item['likes']:,}" if item.get("likes") else "", cssClass="text-xs")
                         if item.get("summary"):
-                            Text(item["summary"][:150], css_class="text-xs text-slate-500")
+                            Text(item["summary"][:150], cssClass="text-xs text-slate-500")
             Separator()
         if len(items) < total:
             Muted(f"... and {total - len(items)} more results. Use marketplace_search for full list.")
         if items:
-            Link("Open on marketplace ↗", href=items[0].get("model_url", ""), css_class="text-indigo-400 text-sm")
+            Link("Open on marketplace ↗", href=items[0].get("model_url", ""), cssClass="text-indigo-400 text-sm")
 
     return PrefabApp(view=view, title=f"Marketplace - {query}")
 

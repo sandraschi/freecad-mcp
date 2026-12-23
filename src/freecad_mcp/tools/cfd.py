@@ -1526,7 +1526,7 @@ except Exception as e:
         elif output_format == "numpy":
             np_file = os.path.join(case_dir, "pinn_points.npz")
             try:
-                import numpy as np
+                import numpy as np  # pyright: ignore[reportMissingImports]  # optional
 
                 arr = np.array([[p["x"], p["y"], p["z"]] for p in points], dtype=np.float32)
                 regions = np.array([0 if p["region"] == "interior" else 1 for p in points], dtype=np.int8)

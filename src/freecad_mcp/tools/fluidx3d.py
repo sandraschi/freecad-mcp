@@ -1590,10 +1590,11 @@ def register_fluidx3d_tools(
                 stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=compile_timeout)
                 stdout_text = stdout.decode("utf-8", errors="replace") if stdout else ""
                 stderr_text = stderr.decode("utf-8", errors="replace") if stderr else ""
-                if proc.returncode == 0 and os.path.isfile(built_exe):
+                exit_code = proc.returncode
+                if exit_code == 0 and os.path.isfile(built_exe):
                     await asyncio.to_thread(shutil.copy2, built_exe, binary_path)
-                elif proc.returncode == 0 and not os.path.isfile(binary_path):
-                    proc.returncode = 1
+                elif exit_code == 0 and not os.path.isfile(binary_path):
+                    exit_code = 1
                     stderr_text = (stderr_text + "\n" if stderr_text else "") + f"Expected binary missing: {built_exe}"
             except TimeoutError:
                 return {"success": False, "error": f"MSBuild compilation timed out after {compile_timeout}s"}
@@ -1622,6 +1623,7 @@ def register_fluidx3d_tools(
                 stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=compile_timeout)
                 stdout_text = stdout.decode("utf-8", errors="replace") if stdout else ""
                 stderr_text = stderr.decode("utf-8", errors="replace") if stderr else ""
+                exit_code = proc.returncode
             except TimeoutError:
                 return {"success": False, "error": f"g++ compilation timed out after {compile_timeout}s"}
         else:
@@ -1630,10 +1632,10 @@ def register_fluidx3d_tools(
         dt = time.time() - t0
         compile_log = (stdout_text + "\n" + stderr_text).strip()
 
-        if proc.returncode != 0 or not os.path.isfile(binary_path):
+        if exit_code != 0 or not os.path.isfile(binary_path):
             return {
                 "success": False,
-                "error": f"Compilation failed (exit {proc.returncode})",
+                "error": f"Compilation failed (exit {exit_code})",
                 "data": {
                     "compiler": compiler,
                     "stderr": compile_log[-8000:],

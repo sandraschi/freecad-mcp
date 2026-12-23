@@ -38,6 +38,14 @@ All notable changes to the FreeCAD MCP server and webapp.
   `backlash_mm`; returns base, tip and root diameters and `valid`.
 
 ### Fixed
+- **`cad_sampling` and `freecad_design_loop`** never worked with a sampling client: they sent messages in
+  a form FastMCP 3 rejects and used the result object as a string.
+- **`cfd_fluidx3d_train_surrogate` and `cfd_surrogate_predict`** crashed with a NameError when PyTorch is
+  not installed; they now say so.
+- **FluidX3D MSVC compile** raised instead of reporting a build that produced no binary.
+- BIM bridge calls report missing Arch/Draft modules; rendering works right after Pillow is auto-installed.
+- Pyright is clean (was 72 errors), and the biome pre-commit hook can fail again (`@biomejs/biome` is now a
+  pinned dev dependency).
 - **`freecad_model(operation="inspect")`** failed on every STEP file (`Shape.Vertices`, FreeCAD calls it
   `Vertexes`) and returned success with no data for STL and unreadable files: FreeCADCmd drops buffered
   output when a script exits early. The same lost error is fixed in clash_check, techdraw, generative

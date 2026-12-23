@@ -7,6 +7,9 @@ Helix sign: a positive helix angle twists the profile counter-clockwise as z ris
 gears need opposite signs on an external mesh and the same sign on an internal (ring) mesh.
 """
 
+# FreeCAD and the sibling module resolve only inside FreeCAD.
+# pyright: reportMissingImports=false
+
 from __future__ import annotations
 
 import math

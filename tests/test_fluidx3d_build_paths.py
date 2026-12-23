@@ -98,3 +98,30 @@ def test_stl_case_reads_the_case_copy(tools):  # noqa: F811
     with open(os.path.join(case_dir, "config.json"), encoding="utf-8") as f:  # what the prebuilt runner reads
         cfg = json.load(f)
     assert cfg["stl_files"] and all(os.path.isfile(p) for p in cfg["stl_files"])
+
+
+def test_msbuild_without_a_binary_is_a_clear_failure(tools, monkeypatch):  # noqa: F811
+    t, tmp = tools
+    clone = tmp / "FluidX3D"
+    _fake_clone(clone)
+    for name in ("FluidX3D.vcxproj", "FluidX3D.sln"):
+        (clone / name).write_text("stock\n", encoding="utf-8")
+    _git(clone, "add", ".")
+    _git(clone, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "vs project")
+    assert _run(t["cfd_fluidx3d_setup"](case_name="m", resolution_x=32, resolution_y=8, resolution_z=8))["success"]
+
+    class _Proc:
+        returncode = property(lambda self: 0)  # read-only, like asyncio's
+
+        async def communicate(self):
+            return b"", b""
+
+    async def fake_shell(cmd, **kw):
+        return _Proc()
+
+    monkeypatch.setattr(f3d, "_find_compiler", lambda: "msvc")
+    monkeypatch.setattr(f3d, "_find_vs_vcvars64", lambda: "vcvars64.bat")
+    monkeypatch.setattr(f3d.asyncio, "create_subprocess_shell", fake_shell)
+    r = _run(t["cfd_fluidx3d_compile"](case_name="m"))
+    assert r["error"] == "Compilation failed (exit 1)", r
+    assert "Expected binary missing" in r["data"]["stderr"]
