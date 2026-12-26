@@ -137,10 +137,10 @@ fn free_port(port: u16) -> bool {
         // the installed app exit with -1 immediately after the window appeared.
         let img_kill = "Stop-Process -Name 'freecad-mcp-backend' -Force -ErrorAction SilentlyContinue; taskkill /F /IM freecad-mcp-backend.exe /T 2>$null";
         let _ = Command::new("powershell.exe").args(["-NoProfile", "-Command", img_kill]).stdout(Stdio::null()).stderr(Stdio::null()).status();
-        let port_kill = format!("Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T 2>$null }}");
+        let port_kill = format!("Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T 2>$null }}");
         let _ = Command::new("powershell.exe").args(["-NoProfile", "-Command", &port_kill]).stdout(Stdio::null()).stderr(Stdio::null()).status();
         for i in 0..10 {
-            let poll = format!("if (Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue) {{ 1 }} else {{ 0 }}");
+            let poll = format!("if (Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue) {{ 1 }} else {{ 0 }}");
             let out = Command::new("powershell.exe").args(["-NoProfile", "-Command", &poll]).stdout(Stdio::piped()).stderr(Stdio::null()).output();
             let occ = out.ok().and_then(|o| String::from_utf8(o.stdout).ok().and_then(|s| s.trim().parse::<u32>().ok())).unwrap_or(1);
             if occ == 0 { return true; }
@@ -152,8 +152,21 @@ fn free_port(port: u16) -> bool {
     #[cfg(not(windows))] { true }
 }
 
-fn stop_managed_child(state: &BackendProcess) {
+/// Stops the backend with its whole process tree: the PyInstaller onefile exe is only a
+/// launcher, and killing it alone leaves the real server running (BUG-136).
+pub fn stop_managed_child(state: &BackendProcess) {
     if let Some(mut child) = state.0.lock().unwrap().take() {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            // Before kill(): once the launcher is gone, /T cannot find the server through it.
+            let _ = Command::new("taskkill")
+                .args(["/F", "/T", "/PID", &child.id().to_string()])
+                .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
         let _ = child.kill();
         let _ = child.wait();
     }
