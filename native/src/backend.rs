@@ -1,6 +1,6 @@
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::str::FromStr;
@@ -128,28 +128,32 @@ pub fn materialize_backend(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(clean)
 }
 
-fn free_port(port: u16) -> bool {
-    // Fast but real: kill stale backend/native, check port up to 10s, then return true anyway so setup doesn't block forever
+/// Stops stale backends by image name, then waits up to 10 s for the port.
+/// Never kills by port: the holder can be an unrelated program (TAURI_PRODUCTION_PITFALLS 15).
+/// Returns false if the port is still taken.
+fn free_port(port: u16, stale_images: &[&str]) -> bool {
     #[cfg(windows)]
     {
-        // Kill stale BACKEND instances only. Never kill freecad-mcp-native here:
-        // this code runs inside that process at startup, and taskkill on it made
-        // the installed app exit with -1 immediately after the window appeared.
-        let img_kill = "Stop-Process -Name 'freecad-mcp-backend' -Force -ErrorAction SilentlyContinue; taskkill /F /IM freecad-mcp-backend.exe /T 2>$null";
-        let _ = Command::new("powershell.exe").args(["-NoProfile", "-Command", img_kill]).stdout(Stdio::null()).stderr(Stdio::null()).status();
-        let port_kill = format!("Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T 2>$null }}");
-        let _ = Command::new("powershell.exe").args(["-NoProfile", "-Command", &port_kill]).stdout(Stdio::null()).stderr(Stdio::null()).status();
-        for i in 0..10 {
-            let poll = format!("if (Get-NetTCPConnection -State Listen -LocalPort {port} -ErrorAction SilentlyContinue) {{ 1 }} else {{ 0 }}");
-            let out = Command::new("powershell.exe").args(["-NoProfile", "-Command", &poll]).stdout(Stdio::piped()).stderr(Stdio::null()).output();
-            let occ = out.ok().and_then(|o| String::from_utf8(o.stdout).ok().and_then(|s| s.trim().parse::<u32>().ok())).unwrap_or(1);
-            if occ == 0 { return true; }
-            if i == 2 { let _ = Command::new("powershell.exe").args(["-NoProfile", "-Command", img_kill]).status(); let _ = Command::new("powershell.exe").args(["-NoProfile", "-Command", &port_kill]).status(); }
-            thread::sleep(Duration::from_secs(1));
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        // The filter spares this process, should an image name ever match the shell itself.
+        let not_me = format!("PID ne {}", std::process::id());
+        for image in stale_images {
+            let _ = Command::new("taskkill.exe")
+                .args(["/F", "/T", "/FI", &not_me, "/IM", image])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
         }
-        return true;
     }
-    #[cfg(not(windows))] { true }
+    for _ in 0..20 {
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+    false
 }
 
 /// Stops the backend with its whole process tree: the PyInstaller onefile exe is only a
@@ -174,8 +178,8 @@ pub fn stop_managed_child(state: &BackendProcess) {
 
 pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, String> {
     stop_managed_child(state);
-    if !free_port(BACKEND_PORT) {
-        let msg = format!("Could not free port {BACKEND_PORT} after 240s — TIME_WAIT not cleared");
+    if !free_port(BACKEND_PORT, &[BACKEND_NAME, BACKEND_TAG]) {
+        let msg = format!("Port {BACKEND_PORT} is in use by another program; backend not started");
         log_line(&app, &msg);
         return Err(msg);
     }
@@ -248,5 +252,38 @@ fn watch_backend_stream<R: std::io::Read + Send + 'static>(stream: R, app: AppHa
             ready = true;
             let _ = app.emit("backend-status", "ready");
         }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn free_port_reports_a_port_held_by_another_program_and_spares_it() {
+        // The holder is this test process: if free_port killed by port, the test would die.
+        let holder = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = holder.local_addr().unwrap().port();
+        assert!(!free_port(port, &["freecad-mcp-test-no-such.exe"]));
+    }
+
+    #[test]
+    fn free_port_stops_a_stale_backend() {
+        let image = "freecad-mcp-test-stale.exe";
+        let exe = std::env::temp_dir().join(image);
+        fs::copy(r"C:\Windows\System32\PING.EXE", &exe).unwrap();
+        let mut stale = Command::new(&exe)
+            .args(["-n", "60", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let port = TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port();
+        let freed = free_port(port, &[image]);
+        let stopped = stale.try_wait().unwrap().is_some();
+        let _ = stale.kill();
+        let _ = stale.wait();
+        let _ = fs::remove_file(&exe);
+        assert!(freed);
+        assert!(stopped);
     }
 }

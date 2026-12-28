@@ -1,0 +1,4 @@
+# Link the C runtime into the exe, so the app starts on a PC without the Visual C++ runtime
+# (BUG-139). tauri-build 2.6 reads this variable; 2.7 and later do it by themselves.
+[env]
+STATIC_VCRUNTIME = { value = "true", force = true }

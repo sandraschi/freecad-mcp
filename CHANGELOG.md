@@ -4,6 +4,14 @@ All notable changes to the FreeCAD MCP server and webapp.
 
 ## [Unreleased]
 
+### Fixed
+- MCP over HTTP works: the server now answers at `http://localhost:10944/mcp`. The documented
+  `/sse` address never existed and returned 404; the docs now name `/mcp` (BUG-124).
+- The installed app starts on a PC without the Visual C++ runtime (BUG-139).
+- Closing the installed app stops its whole server (BUG-136).
+- On start, the installed app no longer kills whatever program holds its port. It stops only its own
+  old server and reports a port that is still taken. It also no longer opens PowerShell windows.
+
 ### Changed
 - The installed app's backend port is now 11302 (was 11249, which the fleet registry reserves for
   pinokio-mcp). Registered as `freecad-mcp-native`. Installed copies keep 11249 until a new
