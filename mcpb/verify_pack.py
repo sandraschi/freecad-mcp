@@ -1,3 +1,4 @@
+# ruff: noqa: T201
 """Required checks before `mcpb pack`, per MCPB_PACKAGING_STANDARDS.md section 2.5.
 
 Stdlib only -- must run before any packaged dependency is guaranteed installed.

@@ -304,7 +304,7 @@ def _sidebar_links(win):
             if not label or not el.is_visible():
                 continue
             rect = el.rectangle()
-        except Exception:
+        except Exception:  # noqa: S112
             continue
         columns.setdefault((rect.left, rect.right), []).append((rect.top, label, el))
     if not columns:
