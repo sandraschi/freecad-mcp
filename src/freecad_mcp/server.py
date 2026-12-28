@@ -420,7 +420,18 @@ async def _run_freecad(script: str, timeout: int = 120) -> tuple[str, str, int]:
 
 # ── FastAPI App ──────────────────────────────────────────────────────────────
 
-app = FastAPI(lifespan=lifespan)
+mcp = FastMCP(name="FreeCAD MCP")
+mcp_app = mcp.http_app(path="/mcp")
+
+
+@asynccontextmanager
+async def _app_lifespan(app: FastAPI):
+    """Run the MCP session manager together with the FreeCAD startup and shutdown."""
+    async with lifespan(app), mcp_app.lifespan(mcp_app):
+        yield
+
+
+app = FastAPI(lifespan=_app_lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -438,8 +449,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-mcp = FastMCP.from_fastapi(app, name="FreeCAD MCP")
 
 # MCP Bridge: proxy to external MCP servers via MCP_BRIDGE_URLS env var
 _bridge_urls = os.environ.get("MCP_BRIDGE_URLS", "")
@@ -2436,6 +2445,10 @@ async def chat_completion(req: ChatRequest):
     except Exception as e:
         logger.error("Chat error: %s", e)
         return {"content": f"Error: {e}"}
+
+
+# MCP over HTTP at /mcp. Mounted last: "/" catches every path the REST routes above do not (BUG-124).
+app.mount("/", mcp_app)
 
 
 # ── Entry point ──────────────────────────────────────────────────────────────

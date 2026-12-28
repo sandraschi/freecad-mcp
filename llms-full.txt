@@ -11,7 +11,7 @@
 - Fleet pipeline: [docs/fleet-pipeline.md](docs/fleet-pipeline.md)
 - Architecture: [docs/architecture.md](docs/architecture.md)
 - FreeCAD version: 1.1.1+
-- Backend port: 10944 (MCP SSE), 10945 (web dashboard)
+- Backend port: 10944 (REST, and MCP over HTTP at `/mcp`), 10945 (web dashboard)
 - Status endpoint: `GET /api/v1/health` or call `freecad_status()`
 - Depot path: `%LOCALAPPDATA%\freecad-mcp\depot`
 
@@ -21,8 +21,8 @@
 {
   "mcpServers": {
     "freecad": {
-      "url": "http://localhost:10944/sse",
-      "transport": "sse"
+      "url": "http://localhost:10944/mcp",
+      "transport": "http"
     }
   }
 }

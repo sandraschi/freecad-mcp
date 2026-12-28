@@ -261,13 +261,13 @@ uv run python -c "import freecad_mcp; print('OK')"
 start.ps1
 ```
 
-Kills any zombies on ports 10944/10945, starts the backend (dual mode: REST + MCP SSE), starts the Vite frontend, and prints URLs:
+Kills any zombies on ports 10944/10945, starts the backend (dual mode: REST + MCP over HTTP), starts the Vite frontend, and prints URLs:
 
 | Service | Port | URL |
 |:---|:---|:---|
 | MCP server + REST API | 10944 | `http://localhost:10944/api/v1/status` |
 | Web dashboard | 10945 | `http://localhost:10945` |
-| MCP SSE transport | 10944 | `http://localhost:10944/sse` |
+| MCP over HTTP | 10944 | `http://localhost:10944/mcp` |
 
 ### Separate launches
 
@@ -283,8 +283,8 @@ just stdio                  # MCP stdio mode (no webapp)
 {
   "mcpServers": {
     "freecad": {
-      "url": "http://localhost:10944/sse",
-      "transport": "sse"
+      "url": "http://localhost:10944/mcp",
+      "transport": "http"
     }
   }
 }

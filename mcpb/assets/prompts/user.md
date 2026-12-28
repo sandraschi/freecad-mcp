@@ -65,8 +65,8 @@ just stdio     # MCP stdio mode (no webapp)
 {
   "mcpServers": {
     "freecad": {
-      "url": "http://localhost:10944/sse",
-      "transport": "sse"
+      "url": "http://localhost:10944/mcp",
+      "transport": "http"
     }
   }
 }
@@ -89,7 +89,7 @@ await cfd_fluidx3d_status()
 
 | Port | Service |
 |------|---------|
-| 10944 | FastAPI + FastMCP SSE / REST API |
+| 10944 | FastAPI REST API and MCP over HTTP (`/mcp`) |
 | 10945 | Vite web dashboard |
 | 11968 | FreeCAD TCP Bridge (fc_bridge.py) |
 
@@ -923,7 +923,7 @@ GET /api/v1/logs/stream
 |---------|-------|-----|
 | Port conflict | Another process on 10944 | Kill zombie processes |
 | Webapp blank | Frontend not built | Run `just web` or `cd webapp && npm run build` |
-| SSE not connecting | Wrong transport config | Use `"transport": "sse"` in MCP config |
+| MCP over HTTP not connecting | Wrong transport config | Use `"transport": "http"` in MCP config |
 | CORS errors | Origin not allowed | Add your client origin to CORS config |
 
 ---
@@ -931,7 +931,7 @@ GET /api/v1/logs/stream
 ## FAQ
 
 **What ports does freecad-mcp use?**
-10944 (FastAPI + MCP SSE + REST API), 10945 (Vite web dashboard), 11968 (FreeCAD TCP bridge). All within the fleet reserved range 10700-11500.
+10944 (FastAPI REST API + MCP over HTTP at `/mcp`), 10945 (Vite web dashboard), 11968 (FreeCAD TCP bridge). All within the fleet reserved range 10700-11500.
 
 **What if I don't have Docker?**
 You can still generate OpenFOAM case directories with `cfd_create_domain`, `cfd_configure_physics`, and `cfd_set_boundary`. The case will be ready to run on any machine with OpenFOAM. Just skip `cfd_run_solver` and run the case manually.

@@ -1,6 +1,6 @@
 # Configuration — freecad-mcp
 
-Ports: **10944** backend (FastAPI+FastMCP SSE), **10945** frontend (Vite), **11968** FreeCAD bridge TCP (moved from 10946 - that port belongs to aiwatcher-mcp). The installed Tauri app uses its own operator port **11302** (pair 11301/11302 claimed as `freecad-mcp-native`) so it can run side-by-side with the dev stack. Registry: `mcp-central-docs/operations/WEBAPP_PORTS.md`.
+Ports: **10944** backend (FastAPI REST + MCP over HTTP at `/mcp`), **10945** frontend (Vite), **11968** FreeCAD bridge TCP (moved from 10946 - that port belongs to aiwatcher-mcp). The installed Tauri app uses its own operator port **11302** (pair 11301/11302 claimed as `freecad-mcp-native`) so it can run side-by-side with the dev stack. Registry: `mcp-central-docs/operations/WEBAPP_PORTS.md`.
 
 ## Environment
 

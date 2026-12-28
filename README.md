@@ -152,14 +152,14 @@ Each release also carries the bundle itself:
 }
 ```
 
-### HTTP / SSE (webapp or LAN)
+### HTTP (webapp or LAN)
 
 ```json
 {
   "mcpServers": {
     "freecad": {
-      "url": "http://localhost:10944/sse",
-      "transport": "sse"
+      "url": "http://localhost:10944/mcp",
+      "transport": "http"
     }
   }
 }
@@ -171,7 +171,7 @@ Each release also carries the bundle itself:
 - **Frontend**: [Biome](https://biomejs.dev/) linter + formatter
 - **Task runner**: [`just`](https://github.com/casey/just) — `just lint`, `just fix`, `just dev`, `just tauri-build`
   - **Native desktop**: Tauri 2.11 + PyInstaller sidecar — `just tauri-build` (ports 10944/10945, Gate F/G/H/J fixed, NSIS 28.8 MB)
-  - **AI protocol**: FastMCP 3.4 with SSE transport
+  - **AI protocol**: FastMCP 3.4, stdio and HTTP (`/mcp`)
 
 ## See also — other construction & design tools in the fleet
 
