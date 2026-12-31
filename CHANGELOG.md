@@ -5,6 +5,11 @@ All notable changes to the FreeCAD MCP server and webapp.
 ## [Unreleased]
 
 ### Fixed
+- The dashboard and status page no longer say "FreeCAD not detected" when the server is only still
+  starting. They asked once, before the installed app's server was up (about 20 s), and never again.
+  They now retry, show "Backend starting...", and offer "Restart backend" if it stays away.
+- The FreeCAD Engine card no longer always says "Offline": `/api/v1/status` now sends `bridge_mode`.
+- The dashboard intro says what the app does in plain words and spells out every abbreviation.
 - FluidX3D page: live progress works in the installed app. It connected to the dev port 10944.
 - MCP over HTTP works: the server now answers at `http://localhost:10944/mcp`. The documented
   `/sse` address never existed and returned 404; the docs now name `/mcp` (BUG-124).

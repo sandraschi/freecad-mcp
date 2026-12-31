@@ -8,7 +8,8 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"biome:ci": "biome ci .",
-		"check": "tsc --noEmit"
+		"check": "tsc --noEmit",
+		"test": "bun test ./tests"
 	},
 	"dependencies": {
 		"@tauri-apps/api": "^2.2.0",

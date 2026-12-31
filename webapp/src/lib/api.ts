@@ -5,7 +5,7 @@
  * loaded from. Only the Tauri WebView needs an absolute loopback URL, because
  * there is no HTTP origin serving the SPA.
  */
-function isTauri(): boolean {
+export function isTauri(): boolean {
 	if (typeof window === "undefined") return false;
 	return (
 		"__TAURI_INTERNALS__" in window ||

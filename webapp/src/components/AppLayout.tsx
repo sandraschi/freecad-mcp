@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, Moon, Sun, Wifi, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { API_BASE } from "../lib/api";
+import { startBackendPolling, useBackend } from "../store/backend";
 import Sidebar from "./Sidebar";
 
 // EXPERIMENTAL light mode (invert hack). Not fleet standard - see index.css.
@@ -32,23 +32,11 @@ function useExperimentalTheme() {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
 	const [collapsed, setCollapsed] = useState(false);
-	const [connected, setConnected] = useState<boolean | null>(null);
+	const { phase, status } = useBackend();
+	const freecadReady = status?.freecad_ok === true;
 	const { light, toggle } = useExperimentalTheme();
 
-	useEffect(() => {
-		const check = async () => {
-			try {
-				const r = await fetch(`${API_BASE}/api/v1/status`);
-				const j = await r.json();
-				setConnected(j.freecad_ok === true);
-			} catch {
-				setConnected(false);
-			}
-		};
-		check();
-		const id = setInterval(check, 10000);
-		return () => clearInterval(id);
-	}, []);
+	useEffect(startBackendPolling, []);
 
 	return (
 		<div className="flex h-full">
@@ -65,15 +53,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 						{light ? <Moon size={14} /> : <Sun size={14} />}
 					</button>
 					<div className="flex items-center gap-2 text-xs">
-						{connected === null ? (
+						{phase === "starting" ? (
 							<Loader2 size={12} className="animate-spin text-slate-500" />
-						) : connected ? (
+						) : freecadReady ? (
 							<Wifi size={12} className="text-emerald-400" />
 						) : (
 							<WifiOff size={12} className="text-red-400" />
 						)}
-						<span className={connected === true ? "text-emerald-400" : "text-slate-500"}>
-							{connected === null ? "Connecting..." : connected ? "FreeCAD Ready" : "FreeCAD Offline"}
+						<span className={freecadReady ? "text-emerald-400" : "text-slate-500"}>
+							{phase === "starting"
+								? "Backend starting..."
+								: phase === "offline"
+									? "Backend offline"
+									: freecadReady
+										? "FreeCAD Ready"
+										: "FreeCAD not detected"}
 						</span>
 					</div>
 				</header>

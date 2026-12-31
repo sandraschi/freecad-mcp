@@ -1,27 +1,30 @@
-import { CheckCircle2, Cpu, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
-import { API_BASE } from "../lib/api";
+import { CheckCircle2, Cpu, Loader2, XCircle } from "lucide-react";
+import { useBackend } from "../store/backend";
 
 export default function StatusPage() {
-	const [status, setStatus] = useState<any>(null);
-	useEffect(() => {
-		fetch(API_BASE + "/api/v1/status")
-			.then((r) => r.json())
-			.then(setStatus)
-			.catch(() => setStatus({ freecad_ok: false }));
-	}, []);
+	const { phase, status } = useBackend();
 	return (
 		<div className="max-w-2xl space-y-6">
 			<h1 className="text-2xl font-bold text-white">Server Status</h1>
 			<div className="bg-[#0f0f12] border border-white/5 rounded-2xl p-6 space-y-4">
 				<div className="flex items-center gap-3">
-					{status?.freecad_ok ? (
+					{phase === "starting" ? (
+						<Loader2 className="animate-spin text-amber-400" size={24} />
+					) : status?.freecad_ok ? (
 						<CheckCircle2 className="text-emerald-400" size={24} />
 					) : (
 						<XCircle className="text-red-400" size={24} />
 					)}
 					<div>
-						<p className="font-bold text-white">{status?.freecad_ok ? "FreeCAD Ready" : "FreeCAD Not Found"}</p>
+						<p className="font-bold text-white">
+							{phase === "starting"
+								? "Backend starting..."
+								: phase === "offline"
+									? "Backend offline"
+									: status?.freecad_ok
+										? "FreeCAD Ready"
+										: "FreeCAD Not Found"}
+						</p>
 						<p className="text-sm text-slate-400">FreeCADCmd.exe — {status?.freecad_version || "unavailable"}</p>
 					</div>
 				</div>
