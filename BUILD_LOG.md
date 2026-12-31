@@ -13,6 +13,13 @@ Checked on the installed app: 18 pages opened over DevTools without a page error
 127.0.0.1:11302. No `VCRUNTIME140.dll` in the shell. Not run: the CUA script, uninstall, a clean PC, a
 FluidX3D run.
 
+Rebuilt the same evening from c71fa6dc with the dashboard fix (false "FreeCAD not detected" while the
+server starts) and without the CloseRequested handler of f802624c, which fixed a bug that did not exist.
+Installer 38,873,270 B, SHA-256 `e77ee67bfd9fb77947bcc62ca7755bd3fe688fa607cd78c8d8f1a0686221722a`.
+Checked on the installed app over DevTools: a cold start changes from "Backend starting..." to
+"FreeCAD: ready" by itself, a killed server shows "Backend offline" and "Restart backend", the button
+recovers, closing the app leaves no app or server process.
+
 Notes:
 - An installer started from inside the Claude desktop app writes to that app's private copy of
   `%LOCALAPPDATA%`. Install from a normal terminal.
