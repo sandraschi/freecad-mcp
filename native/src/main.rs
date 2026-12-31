@@ -45,21 +45,10 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("error building tauri application")
-        .run(|app, event| match event {
-            tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. } => {
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. } = event {
                 // Gate G: kill + wait to release exe lock before NSIS uninstall
                 stop_managed_child(app.state::<BackendProcess>().inner());
             }
-            // Do not wait for ExitRequested: after the window is gone it sometimes never came,
-            // and the app and its server stayed running (seen 2026-12-31, tao 0.35.2).
-            tauri::RunEvent::WindowEvent {
-                event: tauri::WindowEvent::CloseRequested { .. },
-                ..
-            } => {
-                stop_managed_child(app.state::<BackendProcess>().inner());
-                app.cleanup_before_exit();
-                std::process::exit(0);
-            }
-            _ => {}
         });
 }

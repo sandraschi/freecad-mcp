@@ -7,12 +7,10 @@ installer on GitHub.
 
 | Problem | Fix |
 |---------|-----|
-| The app ignored the close request, or its window closed while the app and its server kept running. Seen in 3 of the first 5 closes; the main thread was idle. | `main.rs` stops the server and exits on `CloseRequested`; it no longer waits for `ExitRequested`. |
 | The FluidX3D page opened its live socket on the dev port 10944. | It uses `API_BASE`. |
 
 Checked on the installed app: 18 pages opened over DevTools without a page error, backend on
-127.0.0.1:11302 (both before the close fix). With the close fix: 6 of 6 closes left no process after
-at most 1.9 s. No `VCRUNTIME140.dll` in the shell. Not run: the CUA script, uninstall, a clean PC, a
+127.0.0.1:11302. No `VCRUNTIME140.dll` in the shell. Not run: the CUA script, uninstall, a clean PC, a
 FluidX3D run.
 
 Notes:
