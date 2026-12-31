@@ -5,10 +5,12 @@ All notable changes to the FreeCAD MCP server and webapp.
 ## [Unreleased]
 
 ### Fixed
+- FluidX3D page: live progress works in the installed app. It connected to the dev port 10944.
 - MCP over HTTP works: the server now answers at `http://localhost:10944/mcp`. The documented
   `/sse` address never existed and returned 404; the docs now name `/mcp` (BUG-124).
 - The installed app starts on a PC without the Visual C++ runtime (BUG-139).
-- Closing the installed app stops its whole server (BUG-136).
+- Closing the installed app stops its whole server (BUG-136). It could also ignore the close or stay
+  running without a window; it now stops the server and exits as soon as you close the window.
 - On start, the installed app no longer kills whatever program holds its port. It stops only its own
   old server and reports a port that is still taken. It also no longer opens PowerShell windows.
 

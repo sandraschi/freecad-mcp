@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import StlViewer from "../components/StlViewer";
 
-import { API } from "../lib/api";
+import { API, API_BASE } from "../lib/api";
 
 interface F3DStatus {
 	success: boolean;
@@ -96,7 +96,9 @@ export default function Fluidx3dPage() {
 		if (wsRef.current) {
 			wsRef.current.close();
 		}
-		const ws = new WebSocket(`ws://127.0.0.1:10944/api/v1/fluidx3d/ws/${encodeURIComponent(caseName)}`);
+		// The installed app serves on its own port; the fallback is the dev backend.
+		const wsBase = (API_BASE || "http://127.0.0.1:10944").replace(/^http/, "ws");
+		const ws = new WebSocket(`${wsBase}/api/v1/fluidx3d/ws/${encodeURIComponent(caseName)}`);
 		ws.onopen = () => setLiveConnected(true);
 		ws.onmessage = (e) => {
 			const text = e.data;
