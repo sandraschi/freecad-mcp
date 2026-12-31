@@ -1264,6 +1264,7 @@ async def get_status():
         "freecad_ok": _state.get("freecad_ok", False),
         "freecad_version": _state.get("freecad_version"),
         "gui_running": _state.get("gui_running", False),
+        "bridge_mode": _state.get("bridge_mode", "none"),
         "bridge_loaded": _state.get("bridge_mode") == "tcp",
         "work_dir": WORK_DIR,
     }

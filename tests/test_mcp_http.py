@@ -34,3 +34,9 @@ def test_mcp_endpoint_answers_initialize(client):
 
 def test_rest_routes_still_answer(client):
     assert client.get("/api/v1/status").status_code == 200
+
+
+def test_status_reports_the_bridge_mode(client, monkeypatch):
+    # The dashboard's FreeCAD Engine card reads it; without it the card always said Offline.
+    monkeypatch.setitem(server._state, "bridge_mode", "subprocess")
+    assert client.get("/api/v1/status").json()["bridge_mode"] == "subprocess"
